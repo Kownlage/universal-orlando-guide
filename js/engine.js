@@ -136,7 +136,7 @@ function nextMoves() {
 
 function nextHTML() {
   const { st, list } = nextMoves();
-  const head = `<section class="sec next"><h2>${st.lastHour ? '最後の一手' : '次の一手'} <small>${st.pos ? '' : '現在地なし'}</small></h2>`;
+  const head = `<section class="sec next"><h2>${st.lastHour ? '最後の一手' : '今やること'} <small>${st.pos ? '' : '現在地なし'}</small></h2>`;
   if (st.phase === 'other') return head + `<div class="card small">この日のパークは当日になると、現在地・待ち時間・天気から次に行く所を3件出します。</div></section>`;
   if (st.phase === 'before') return head + `<div class="card small">開園 ${hm(st.openM)} から提案します。開園直後は待ちが短いので、乗りたい人気アトラクションから。</div></section>`;
   if (st.phase === 'after') return head + `<div class="card small">本日は閉園しました（${hm(st.closeM)}）。おつかれさまでした。</div></section>`;
@@ -152,8 +152,10 @@ function nextHTML() {
       <div class="nb">${c.type === 'ride' ? `<button class="btn" data-done="${c.i.id}">体験済み</button>` : ''}<button class="btn" data-skip="${c.i.id}">今日はパス</button></div></div></li>`;
   };
   const notes = [st.rainSoon ? '1時間以内に雨の予報' : '', st.cold ? '体感12°C未満' : '', st.liveFresh ? '' : '待ち時間が20分以上古い'].filter(Boolean);
-  return head + `<ol class="nexts">${list.map((c, k) => card(c, k + 1)).join('')}</ol>
-    <div class="src">点数＝待ち時間・徒歩分数（推定）・天気・ショー時刻・必見・休憩/食事の間隔から計算。${notes.length ? notes.join('・') + '。' : ''}「本日の平均」はこの端末が今日見た待ち時間の平均。</div></section>`;
+  const top = card(list[0], 1).replace('<li class="nm', '<div class="nm nm-top').replace(/<\/li>$/, '</div>');
+  const rest = list.slice(1);
+  return head + top + (rest.length ? `<h3 class="nm-sub">その次の候補</h3><ol class="nexts" start="2">${rest.map((c, k) => card(c, k + 2)).join('')}</ol>` : '')
+    + `<div class="src">点数＝待ち時間・徒歩分数（推定）・天気・ショー時刻・必見・休憩/食事の間隔から計算。${notes.length ? notes.join('・') + '。' : ''}「本日の平均」はこの端末が今日見た待ち時間の平均。</div></section>`;
 }
 document.addEventListener('click', e => {
   const sk = e.target.closest('[data-skip]');

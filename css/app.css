@@ -272,8 +272,19 @@ body.sun #factcard{background:#fff;border:3px solid #000}
 .nm .wait{position:absolute;top:0;right:0}
 .nm-t{all:unset;cursor:pointer;display:block}
 .nb{display:flex;gap:8px}.nb .btn{flex:1;min-height:44px}
+.nm-top{border-width:2px;border-left-width:6px;padding:16px 14px;margin-bottom:4px}
+.nm-top .nn{display:none}
+.nm-top b{font-size:24px;line-height:1.2;padding-right:76px}
+.nm-top .ja{font-size:15px}
+.nm-top p{font-size:16px}
+.nm-top .wait{font-size:26px;padding:6px 10px}
+.nm-top .btn{font-size:16px;padding:10px 14px}
+.nm-sub{font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600;letter-spacing:.04em}
+.nexts .nm .btn{padding:6px 10px;font-size:14px}
+.nexts .nm{padding:9px 10px}.nexts .nm p{font-size:13px;margin:4px 0 6px}.nexts .nm b{font-size:16px}
 .nm-rest{border-left-color:#3b8cff}.nm-meal{border-left-color:#E8832A}
 body.sun .nm{background:#fff;border:2px solid #000;border-left-width:6px}
+body.sun .nm-sub{color:#000}
 
 /* plan timeline */
 .plan-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}

@@ -480,8 +480,8 @@ const soon = (title, what) => `<section class="sec"><h2>${title}</h2><div class=
 
 const Views = {
   home() {
-    return heroHTML()
-      + nextHTML()
+    return nextHTML()
+      + heroHTML()
       + weatherHTML()
       + xmasHTML()
       + daysHTML();
