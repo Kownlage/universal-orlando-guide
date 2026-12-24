@@ -1,5 +1,50 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Orlando 3日間ガイド（準備中）</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B1026;color:#F5F1E8;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;text-align:center;padding:24px}h1{color:#C9A227;font-size:28px}</style></head>
-<body><main><h1>Orlando 3日間ガイド</h1><p>ただいま準備中です。12/24 朝までに使える状態になります。</p><p style="font-size:13px;opacity:.7">非公式のファン製ツールです。Universal社とは関係ありません。</p></main></body></html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Orlando 3日間ガイド</title>
+<meta name="theme-color" content="#0B1026">
+<meta name="description" content="Universal Orlando 3パークを回る家族向けの非公式バーチャルガイド">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Orlandoガイド">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-park="universal-studios-florida">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z" fill="currentColor"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4l6 2 5-2v16l-5 2-6-2-5 2V6zm0 2.2v11.6l6 2V8.2z" fill="currentColor"/></symbol>
+  <symbol id="i-ride" viewBox="0 0 24 24"><path d="M2 18c3-9 6-12 9-12s4 4 6 4 3-2 5-3v2c-2 1-3 3-5 3s-3-4-6-4-5 4-7 10z" fill="currentColor"/><path d="M2 20h20v2H2z" fill="currentColor"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h3v18H4V4h3zm-1 8v10h12V10zm2 2h3v3H8z" fill="currentColor"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24"><path d="M12 2a10 10 0 110 20 10 10 0 010-20zm4.5 5.5L10 10l-2.5 6.5L14 14z" fill="currentColor"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">ORLANDO <span>3 DAYS</span></div>
+    <div id="clock" class="clock">--:--</div>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<nav class="tabs" aria-label="メイン">
+  <a href="#home" data-tab="home"><svg><use href="#i-home"/></svg><span>次の一手</span></a>
+  <a href="#map" data-tab="map"><svg><use href="#i-map"/></svg><span>マップ</span></a>
+  <a href="#rides" data-tab="rides"><svg><use href="#i-ride"/></svg><span>アトラクション</span></a>
+  <a href="#plan" data-tab="plan"><svg><use href="#i-plan"/></svg><span>計画</span></a>
+  <a href="#guide" data-tab="guide"><svg><use href="#i-guide"/></svg><span>ガイド</span></a>
+</nav>
+
+<noscript><p style="padding:24px">このガイドはJavaScriptが必要です。</p></noscript>
+<script src="js/app.js"></script>
+</body>
+</html>
