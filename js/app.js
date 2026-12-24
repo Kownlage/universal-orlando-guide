@@ -488,7 +488,7 @@ const Views = {
   },
   map() { return ''; },
   rides() { return `<section class="sec"><h2>アトラクション <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${ridesHTML()}</section>`; },
-  plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
+  plan() { return planHTML(); },
   guide() {
     return facilitiesHTML() + collectedHTML() + soon('ガイド', '豆知識集・持ち物・困ったとき・設定。')
       + `<div class="foot">非公式のファン製ガイドです。Universal社とは関係ありません。公式アプリ・園内表示を優先してください。<br>地図 © OpenStreetMap contributors ／ 天気 Open-Meteo ／ 待ち時間 ThemeParks.wiki（予備: Powered by Queue-Times.com）（各画面に取得時刻を表示）</div>`;
