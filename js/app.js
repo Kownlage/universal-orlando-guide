@@ -449,7 +449,7 @@ const Views = {
       + xmasHTML()
       + daysHTML();
   },
-  map() { return soon('マップ', '現在地と、アトラクション・トイレ・食事・休憩のピン。GPSが使えない時は地図タップで現在地を置けます。'); },
+  map() { return ''; },
   rides() { return `<section class="sec"><h2>アトラクション <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${ridesHTML()}</section>`; },
   plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
   guide() {
@@ -466,7 +466,10 @@ function render(keepScroll) {
   if (!keepScroll) { v.classList.remove('view-enter'); void v.offsetWidth; v.classList.add('view-enter'); }
   document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.tab === App.route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!keepScroll) window.scrollTo(0, 0);
+  document.body.classList.toggle('on-map', App.route === 'map');
+  if (typeof MapView !== 'undefined') { if (App.route === 'map') { if (keepScroll && MapView.map) MapView.draw(); else MapView.show(); } else MapView.hide(); }
 }
+function onPositionChanged() { if (App.route === 'home' || App.route === 'guide') render(true); }
 
 document.addEventListener('click', e => {
   const day = e.target.closest('.day[data-date]');

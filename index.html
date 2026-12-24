@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-park="universal-studios-florida">
@@ -41,6 +42,19 @@
 </header>
 
 <main id="view" tabindex="-1"></main>
+<div id="mapwrap" hidden>
+  <div id="map" aria-label="パークの地図"></div>
+  <div class="map-top">
+    <div class="map-chips" id="mapChips"></div>
+  </div>
+  <div class="map-bottom">
+    <div class="map-status" id="mapStatus"></div>
+    <div class="map-btns">
+      <button class="mbtn" id="btnManual" aria-pressed="false">地図タップで現在地</button>
+      <button class="mbtn gold" id="btnLocate">現在地へ</button>
+    </div>
+  </div>
+</div>
 
 <nav class="tabs" aria-label="メイン">
   <a href="#home" data-tab="home"><svg><use href="#i-home"/></svg><span>次の一手</span></a>
@@ -51,6 +65,8 @@
 </nav>
 
 <noscript><p style="padding:24px">このガイドはJavaScriptが必要です。</p></noscript>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/app.js"></script>
+<script src="js/map.js"></script>
 </body>
 </html>
