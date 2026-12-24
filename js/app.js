@@ -49,6 +49,9 @@ const TPW_IDS = {
   'islands-of-adventure': '267615cc-8943-4c2a-ae2c-5da728ca591f',
   'epic-universe': '12dbb85b-265f-44e6-bccf-f1faa17211fc'
 };
+// queue-times.com の park ID は https://queue-times.com/parks.json を 2026-12-23 に実取得して確定
+const QT_IDS = { 'universal-studios-florida': 'qt-65', 'islands-of-adventure': 'qt-64', 'epic-universe': 'qt-334' };
+const QT_RAW = 'https://raw.githubusercontent.com/Kownlage/universal-orlando-guide/live-data/';
 const LIVE_MS = 5 * 60 * 1000, SCHED_MS = 30 * 60 * 1000;
 const cleanName = n => String(n || '').replace(/Â/g, '').replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
 function fmtTime(iso) { // ISO(オフセット付) → オーランド時刻 HH:MM
@@ -85,7 +88,25 @@ const Live = {
       const d = await getJSON(TPW + TPW_IDS[park] + '/live');
       this.live[park] = { at: Date.now(), src: 'ThemeParks.wiki', list: d.liveData.filter(x => x.entityType === 'ATTRACTION' || x.entityType === 'SHOW') };
       store.set('live', this.live); delete this.err['l' + park];
-    } catch (e) { this.err['l' + park] = String(e.message || e); }
+    } catch (e) {
+      this.err['l' + park] = 'ThemeParks.wiki: ' + String(e.message || e);
+      await this.loadQueueTimes(park);
+    }
+  },
+  // 予備: queue-times.com（GitHub Actions が live-data ブランチに置いたもの。CORSのため直接は取れない）
+  async loadQueueTimes(park) {
+    try {
+      const d = await getJSON(QT_RAW + QT_IDS[park] + '.json?t=' + Math.floor(Date.now() / 60000));
+      const at = Date.parse(d.fetchedAt);
+      const rides = [...(d.data.rides || []), ...(d.data.lands || []).flatMap(l => l.rides.map(r => ({ ...r, land: l.name })))];
+      const prev = this.live[park];
+      if (prev && prev.src === 'ThemeParks.wiki' && prev.at > at) return; // 手元の方が新しい
+      this.live[park] = { at, src: 'queue-times.com（予備・最大10分遅れ）', list: rides.map(r => ({
+        id: 'qt' + r.id, name: r.name, entityType: 'ATTRACTION', land: r.land,
+        status: r.is_open ? 'OPERATING' : 'CLOSED', queue: { STANDBY: { waitTime: r.is_open ? r.wait_time : null } }
+      })) };
+      store.set('live', this.live);
+    } catch (e) { this.err['l' + park] += ' ／ queue-times: ' + String(e.message || e); }
   },
   hours(park, date) { // 実データの開園/閉園。無ければ null
     const s = this.sched[park]; if (!s) return null;
@@ -167,7 +188,8 @@ function liveListHTML() {
     return { n: cleanName(x.name), times, status: x.status };
   }).sort((a, b) => (b.times.length ? 1 : 0) - (a.times.length ? 1 : 0) || a.n.localeCompare(b.n));
   const showRows = shows.map(s => `<li class="show"><b>${esc(s.n)}</b><span class="times">${s.times.length ? s.times.map(t => `<span class="${t.past ? 'past' : ''}">${esc(t.t)}</span>`).join('') : `<span class="small muted">${s.status === 'OPERATING' ? '時刻の発表なし' : '本日の時刻 未発表/閉園中'}</span>`}</span></li>`).join('');
-  return head + `<ul class="rides">${rows}</ul><h3 class="subh">ショー・グリーティング</h3><ul class="shows">${showRows}</ul>`;
+  const credit = L.src.startsWith('queue-times') ? '<p class="small muted">Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a></p>' : '';
+  return head + credit + `<ul class="rides">${rows}</ul><h3 class="subh">ショー・グリーティング</h3><ul class="shows">${showRows}</ul>`;
 }
 const soon = (title, what) => `<section class="sec"><h2>${title}</h2><div class="card placeholder">${what}<br><span class="small">準備中（順次追加）</span></div></section>`;
 
@@ -183,7 +205,7 @@ const Views = {
   plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
   guide() {
     return soon('ガイド', '豆知識集・トイレ/水/休憩・持ち物・困ったとき・設定。')
-      + `<div class="foot">非公式のファン製ガイドです。Universal社とは関係ありません。公式アプリ・園内表示を優先してください。<br>地図 © OpenStreetMap contributors ／ 天気 Open-Meteo ／ 待ち時間 ThemeParks.wiki（各画面に取得時刻を表示）</div>`;
+      + `<div class="foot">非公式のファン製ガイドです。Universal社とは関係ありません。公式アプリ・園内表示を優先してください。<br>地図 © OpenStreetMap contributors ／ 天気 Open-Meteo ／ 待ち時間 ThemeParks.wiki（予備: Powered by Queue-Times.com）（各画面に取得時刻を表示）</div>`;
   }
 };
 

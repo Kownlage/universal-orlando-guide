@@ -1,0 +1,37 @@
+# 予備の待ち時間ソース: queue-times.com はブラウザから直接取れない(CORSなし)ため、
+# ここで取得して live-data ブランチ(1コミットのみ・履歴なし)に置き、raw.githubusercontent.com 経由で読む。
+# Powered by Queue-Times.com (https://queue-times.com)
+name: queue-times
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: queue-times
+  cancel-in-progress: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch queue times
+        run: |
+          mkdir out && cd out
+          for id in 65 64 334; do
+            if curl -sf --max-time 20 "https://queue-times.com/parks/$id/queue_times.json" -o raw.json; then
+              printf '{"fetchedAt":"%s","source":"queue-times.com","data":' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "qt-$id.json"
+              cat raw.json >> "qt-$id.json"; echo '}' >> "qt-$id.json"
+            fi
+          done
+          rm -f raw.json; ls -la
+      - name: Publish to live-data branch
+        run: |
+          cd out
+          [ -n "$(ls qt-*.json 2>/dev/null)" ] || exit 0
+          git init -q -b live-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "queue-times snapshot"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live-data
