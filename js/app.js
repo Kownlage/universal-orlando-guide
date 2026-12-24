@@ -162,6 +162,52 @@ function crowdHTML() {
   return `<div class="crowd"><div class="crow"><span class="clab">混雑<em>予想</em></span><span class="gauge" role="img" aria-label="混雑 ${esc(label)}">${segs}</span><b class="cval">${esc(label)}</b></div>
     ${fut}<div class="src">${esc(basis)}。公式の値ではありません</div></div>`;
 }
+
+/* ---------- 位置と距離 ---------- */
+const WALK_M_PER_MIN = 70; // 両親のペースに合わせた歩行速度の仮定（約4.2km/h）
+const DETOUR = 1.35;       // 直線距離→園内の道のりの迂回係数（推定）
+function distM(a, b) {
+  const R = 6371000, toR = x => x * Math.PI / 180;
+  const dLat = toR(b.lat - a.lat), dLng = toR(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a.lat)) * Math.cos(toR(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const walkMin = (a, b) => Math.max(1, Math.round(distM(a, b) * DETOUR / WALK_M_PER_MIN));
+const Pos = {
+  cur: store.get('pos', null), // {lat,lng,acc,at,manual}
+  set(p) { this.cur = p; store.set('pos', p); },
+  fresh() { return this.cur && (this.cur.manual || Date.now() - this.cur.at < 10 * 60000) ? this.cur : null; },
+  once() {
+    return new Promise(res => {
+      if (!navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p => { this.set({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now(), manual: false }); res(this.cur); },
+        () => res(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    });
+  }
+};
+function posLabel() {
+  const p = Pos.fresh();
+  if (!p) return '現在地: 未取得';
+  return p.manual ? '現在地: 地図で指定した場所' : `現在地: GPS（誤差 約${Math.round(p.acc)}m・${ago(p.at)}）`;
+}
+
+/* ---------- 施設（トイレ等） ---------- */
+const FAC_CAT = [['toilet', 'トイレ'], ['water', '給水'], ['rest', '休憩（ベンチ・屋根）'], ['firstaid', '救護'], ['info', '案内・ゲストサービス'], ['locker', 'ロッカー'], ['atm', 'ATM']];
+function facilitiesHTML() {
+  const park = activeDay().park, cat = store.get('facCat', 'toilet'), p = Pos.fresh();
+  let list = (App.fac || []).filter(f => f.park === park && f.cat === cat);
+  if (p) list = list.map(f => ({ ...f, m: walkMin(p, f), d: distM(p, f) })).sort((a, b) => a.d - b.d);
+  const tabs = FAC_CAT.map(([k, l]) => { const n = (App.fac || []).filter(f => f.park === park && f.cat === k).length; return `<button class="fchip" data-fac="${k}" aria-pressed="${k === cat}">${l} ${n}</button>`; }).join('');
+  const label = FAC_CAT.find(c => c[0] === cat)[1];
+  const near = f => { let best = null, bd = 1e9; for (const a of App.attr || []) if (a.park === park && a.lat && !a.p2p) { const d = distM(f, a); if (d < bd) { bd = d; best = a; } } return best ? `${best.en} の近く（${Math.round(bd)}m）` : ''; };
+  const rows = list.map((f, i) => `<li class="fac"><span class="fac-n">${i + 1}</span><span class="fac-b"><b>${esc(f.name || label)}</b><span class="small">${esc(near(f))}</span>${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}${f.changing === 'yes' ? '<span class="small">おむつ替え台あり</span>' : ''}${f.wheelchair === 'yes' ? '<span class="small">車いす可</span>' : ''}</span>${p ? `<span class="fac-d"><b>${f.m}</b>分<small>${Math.round(f.d)}m</small></span>` : ''}</li>`).join('');
+  const none = cat === 'firstaid' && !list.length ? '救護室の位置データがありません。スタッフ（チームメンバー）かゲストサービスに聞いてください。' : '地図データ（OpenStreetMap）に登録がありません。';
+  return `<section class="sec"><h2>近くの施設 <small>${esc(parkById(park).nameEn.replace(/^Universal /, ''))}</small></h2>
+    <div class="posrow"><span class="small">${esc(posLabel())}</span><button class="btn" data-locate>現在地を取得</button></div>
+    <div class="filters">${tabs}</div>
+    ${list.length ? `<ol class="facs">${rows}</ol>` : `<div class="card small">${none}</div>`}
+    <div class="src">${p ? '近い順。徒歩分数は直線距離×1.35÷分速70mの<b>推定</b>。' : '現在地を取得すると近い順に並びます。'} 施設データ: © OpenStreetMap contributors（実際の場所と違うことがあります）</div></section>`;
+}
 /* ---------- views ---------- */
 function heroHTML() {
   const day = activeDay(), park = parkById(day.park);
@@ -387,7 +433,7 @@ const Views = {
   rides() { return `<section class="sec"><h2>アトラクション <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${ridesHTML()}</section>`; },
   plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
   guide() {
-    return soon('ガイド', '豆知識集・トイレ/水/休憩・持ち物・困ったとき・設定。')
+    return facilitiesHTML() + soon('ガイド', '豆知識集・持ち物・困ったとき・設定。')
       + `<div class="foot">非公式のファン製ガイドです。Universal社とは関係ありません。公式アプリ・園内表示を優先してください。<br>地図 © OpenStreetMap contributors ／ 天気 Open-Meteo ／ 待ち時間 ThemeParks.wiki（予備: Powered by Queue-Times.com）（各画面に取得時刻を表示）</div>`;
   }
 };
@@ -418,6 +464,8 @@ document.addEventListener('click', e => {
     if (k === 'thrill3') f.maxThrill = f.maxThrill === 3 ? null : 3; else f[k] = !f[k];
     store.set('rideFilter', f); render(true); return;
   }
+  const fb = e.target.closest('[data-fac]'); if (fb) { store.set('facCat', fb.dataset.fac); render(true); return; }
+  if (e.target.closest('[data-locate]')) { e.target.closest('[data-locate]').textContent = '取得中…'; Pos.once().then(p => { if (!p) alert('現在地を取得できませんでした。位置情報の許可を確認するか、マップで場所を指定してください。'); render(true); }); return; }
   const it = e.target.closest('[data-item]'); if (it) { openSheet(itemSheetHTML(it.dataset.item)); return; }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const dn = e.target.closest('[data-done]');
@@ -436,6 +484,7 @@ async function boot() {
     const res = await fetch('data/seed.json', { cache: 'no-cache' });
     App.seed = await res.json();
     App.attr = (await (await fetch('data/attractions.json', { cache: 'no-cache' })).json()).items;
+    App.fac = (await (await fetch('data/facilities.json', { cache: 'no-cache' })).json()).items;
   } catch (e) {
     $('#view').innerHTML = '<div class="sec"><div class="card">データを読み込めませんでした。通信のある所で一度開いてください。</div></div>';
     return;

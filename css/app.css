@@ -198,3 +198,11 @@ button.show{flex-direction:column;align-items:flex-start;gap:2px}
 .facts{padding-left:18px;margin:6px 0 14px}.facts li{margin-bottom:6px}.facts a,.src a{color:var(--gold)}
 .btn.wide{width:100%;margin:6px 0 10px}
 body.sun #sheet .sheet{background:#fff;border-top:3px solid #000}
+
+/* facilities */
+.posrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.facs{list-style:none;padding:0;margin:8px 0}
+.fac{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(245,241,232,.08)}
+.fac-n{width:28px;height:28px;border-radius:50%;background:var(--p1);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.fac-b{flex:1;display:flex;flex-direction:column}
+.fac-d{text-align:right;font-family:var(--head);flex:none}.fac-d b{font-size:24px}.fac-d small{display:block;font-family:var(--body);font-size:11px;color:var(--muted)}
