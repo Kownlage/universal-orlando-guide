@@ -5,7 +5,8 @@ const W = {
   rainIndoor: 18, rainOutdoor: 15, rainWet: 25, coldIndoor: 8, coldWet: 20, showSoon: 25, lastHourShort: 10
 };
 const REST_AFTER_MIN = 90, HUNGRY_AFTER_MIN = 240, DEFAULT_DUR = 8;
-const prefs = () => Object.assign({ maxThrill: 5, mustIP: [], express: false, early: false }, store.get('prefs', {}));
+const prefs = () => Object.assign({ maxThrill: 5, mustIP: [], express: false, early: false }, store.get('settings', {}));
+const openOf = (real, seed) => (prefs().early && real && real.early) ? real.early : ((real && real.open) || seed.open || '09:00'); // 早期入園ONなら早期の時刻から
 const simNow = () => { const s = store.get('simNow', null); return s ? new Date(s) : new Date(); }; // テスト用（通常は未設定）
 const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
@@ -44,7 +45,7 @@ function bodyClock(openM, nowM) {
 function nextMoves() {
   const day = activeDay(), park = day.park, nowD = simNow(), now = nowParts(nowD), nowM = toMin(now.time);
   const real = Live.hours(park, day.date), seed = day.hoursSeed || {};
-  const openM = toMin((real && real.open) || seed.open || '09:00'), closeM = toMin((real && real.close) || seed.close || '21:00');
+  const openM = toMin(openOf(real, seed)), closeM = toMin((real && real.close) || seed.close || '21:00');
   const isToday = now.date === day.date;
   const st = { isToday, openM, closeM, nowM, phase: !isToday ? 'other' : nowM < openM ? 'before' : nowM >= closeM ? 'after' : 'open' };
   if (st.phase !== 'open') return { st, list: [] };
@@ -81,7 +82,8 @@ function nextMoves() {
       if (i.thrill > P.maxThrill) continue;
       const f = store.get('rideFilter', {}); if (f.cm && i.heightCm && i.heightCm > f.cm) continue;
       if (wait != null) {
-        s -= W.perWaitMin * wait;
+        s -= W.perWaitMin * wait * (P.express && i.express ? .3 : 1);
+        if (P.express && i.express) why.push('Express対象（実際の待ちは不明・短め）');
         const avg = todayAvg(lv.id);
         if (avg != null && wait <= avg * .7 && avg - wait >= 10) { s += W.dipBonus; why.push(`待ち${wait}分（本日の平均${avg}分）・今が狙い目`); }
         else why.push(`待ち${wait}分`);

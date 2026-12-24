@@ -3,22 +3,23 @@
 const MEAL_MIN = 45, REST_MIN = 15, SHOW_EARLY = 15;
 function waitEstimator(park, day, openM, nowM, isToday) {
   const map = liveById(park), L = Live.live[park], fresh = isToday && L && Date.now() - L.at < 20 * 60000;
+  const xp = (i, r) => prefs().express && i.express ? { w: Math.min(r.w, 15), est: true, xp: true } : r; // Express: 実待ちのデータが無いので15分を上限の仮定
   const curve = m => Math.max(.3, CROWD_CURVE((m - openM) / 60));
   return (i, t) => {
     if (fresh) {
       const lv = liveFor(i, map);
       if (!lv || lv.status !== 'OPERATING') return { skip: true };
       const w = waitOf(lv);
-      if (w != null) return { w: Math.round(w * curve(t) / curve(nowM) / 5) * 5, est: t > nowM + 20 };
+      if (w != null) return xp(i, { w: Math.round(w * curve(t) / curve(nowM) / 5) * 5, est: t > nowM + 20 });
     }
     // 実データなし: 時間帯カーブ×仮定の平均（推定と明示）
-    return { w: Math.round(CROWD_PEAK * curve(t) * (i.thrill >= 3 ? 1.3 : .7) / 5) * 5, est: true };
+    return xp(i, { w: Math.round(CROWD_PEAK * curve(t) * (i.thrill >= 3 ? 1.3 : .7) / 5) * 5, est: true });
   };
 }
 function buildPlan(fromNow) {
   const day = activeDay(), park = day.park, nowD = simNow(), now = nowParts(nowD), nowMin = toMin(now.time);
   const real = Live.hours(park, day.date), seed = day.hoursSeed || {};
-  const openM = toMin((real && real.open) || seed.open || '09:00'), closeM = toMin((real && real.close) || seed.close || '21:00');
+  const openM = toMin(openOf(real, seed)), closeM = toMin((real && real.close) || seed.close || '21:00');
   const isToday = now.date === day.date;
   let t = isToday ? Math.max(openM, nowMin) : openM;
   const P = prefs(), dn = done(), skip = (store.get('skip', {})[day.date]) || {}, f = store.get('rideFilter', {});
@@ -67,7 +68,7 @@ function buildPlan(fromNow) {
       const w = walkMin(at, i), e = est(i, t + w); if (e.skip) continue;
       const dur = Math.ceil(i.dur || DEFAULT_DUR), end = t + w + e.w + dur;
       if (t + w + e.w > closeM || (end > limit && limit < closeM)) continue;
-      let cost = w + e.w + dur - 3 * Math.min(i.thrill, P.maxThrill) - (P.mustIP.includes(i.ip) ? 30 : 0);
+      let cost = w + e.w + dur - 3 * Math.min(i.thrill, P.maxThrill) - (P.mustIP.includes(i.ip) ? 70 : 0);
       const h = wxAt(t + w);
       if (h && isWet(h)) cost += (i.io === 'out' ? 20 : 0) + (i.wet ? 30 : 0) - (i.io === 'in' ? 10 : 0);
       else if (h && h.feel < 12 && i.wet) cost += 25 * i.wet;
@@ -78,7 +79,7 @@ function buildPlan(fromNow) {
       if (nx === Infinity || nx <= t) { if (meals.length) { meals[0] = t; continue; } break; }
       items.push({ type: 'free', t, dur: nx - t }); t = nx; continue;
     }
-    items.push({ type: 'ride', i: best.i, t: t + best.w, walk: best.w, wait: best.e.w, est: best.e.est, dur: best.dur });
+    items.push({ type: 'ride', i: best.i, t: t + best.w, walk: best.w, wait: best.e.w, est: best.e.est, xp: best.e.xp, dur: best.dur });
     used.add(best.i.id); if (best.i.p2p) used.add('p2p');
     t += best.w + best.e.w + best.dur; at = best.i;
   }
@@ -101,7 +102,7 @@ function planHTML() {
     const past = isToday && x.t + (x.dur || 0) + (x.wait || 0) < now, isDone = i && dn[i.id];
     let body;
     if (x.type === 'ride') body = `<button class="nm-t" data-item="${i.id}"><b>${esc(i.en)}</b><span class="ja">${esc(i.ja)}</span></button>
-      <p>徒歩${x.walk}分・待ち${x.est ? '推定' : ''}${x.wait}分・所要${x.dur}分</p>
+      <p>徒歩${x.walk}分・${x.xp ? 'Express ' : ''}待ち${x.est ? '推定' : ''}${x.wait}分・所要${x.dur}分</p>
       <div class="nb"><button class="btn" data-done="${i.id}">${isDone ? '✓ 体験済み' : '体験済み'}</button><button class="btn" data-pskip="${i.id}">パス</button></div>`;
     else if (x.type === 'show') body = `<button class="nm-t" data-item="${i.id}"><b>${esc(i.en)}</b><span class="ja">${esc(i.ja)} ・ ${hm(x.start)}開始（固定）</span></button>
       <p>徒歩${x.walk}分・${SHOW_EARLY}分前に到着</p><div class="nb"><button class="btn" data-pskip="${i.id}">パス</button></div>`;

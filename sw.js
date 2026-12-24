@@ -1,8 +1,8 @@
 /* Service Worker: 静的ファイルは事前キャッシュ、データはネット優先→キャッシュ、地図タイル・フォントはキャッシュ優先 */
-const VERSION = 'v15';
+const VERSION = 'v16';
 const STATIC = 'uog-static-' + VERSION, RUNTIME = 'uog-runtime';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'data/seed.json', 'data/attractions.json', 'data/facilities.json', 'data/dining.json', 'manifest.webmanifest',
-  'js/map.js', 'js/engine.js', 'js/plan.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'js/map.js', 'js/engine.js', 'js/plan.js', 'js/settings.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(STATIC).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('uog-static-') && k !== STATIC).map(k => caches.delete(k)))).then(() => self.clients.claim()));
