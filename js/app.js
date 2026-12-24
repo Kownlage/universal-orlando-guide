@@ -122,6 +122,46 @@ async function refreshLive(force) {
   if (App.route === 'home' || App.route === 'rides') render(true);
 }
 
+
+/* ---------- crowd gauge (予想) ---------- */
+// 時間帯カーブ: 開園からの経過時間ごとの相対混雑（一般的なテーマパークの傾向をもとにした仮定。公式値ではない）
+const CROWD_CURVE = h => h < 0 ? 0 : h < 1 ? .55 : h < 2 ? .75 : h < 3 ? .9 : h < 7 ? 1 : h < 9 ? .92 : .8;
+const CROWD_PEAK = 60;   // クリスマス週ピーク時の平均待ち（分）の仮定値。当日の実測で補正する
+const CROWD_LV = [[20, '空いている'], [35, 'ふつう'], [50, 'やや混雑'], [70, 'かなり混雑'], [Infinity, '非常に混雑']];
+const lvOf = avg => CROWD_LV.findIndex(([m]) => avg < m) + 1;
+function crowdNow() {
+  const day = activeDay(), park = day.park, now = nowParts();
+  const real = Live.hours(park, day.date), seed = day.hoursSeed || {};
+  const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  const openM = toMin((real && real.open) || seed.open || '09:00'), closeM = toMin((real && real.close) || seed.close || '21:00');
+  const isToday = now.date === day.date, nowM = toMin(now.time);
+  const L = Live.live[park];
+  const fresh = L && Date.now() - L.at < 20 * 60000;
+  const waits = fresh ? L.list.filter(x => x.entityType === 'ATTRACTION' && x.status === 'OPERATING').map(waitOf).filter(w => w != null) : [];
+  const actual = waits.length >= 3 ? waits.reduce((a, b) => a + b, 0) / waits.length : null;
+  const open = isToday && nowM >= openM && nowM < closeM;
+  const hNow = (nowM - openM) / 60;
+  const expectedNow = CROWD_CURVE(hNow) * CROWD_PEAK;
+  const ratio = actual != null && open && expectedNow > 0 ? Math.min(2, Math.max(.4, actual / expectedNow)) : 1;
+  const est = open ? (actual != null ? actual : expectedNow) : null;
+  const future = [];
+  for (let m = Math.ceil(Math.max(open ? nowM : openM, openM) / 60) * 60; m < closeM; m += 60) {
+    future.push({ hour: m / 60, avg: Math.round(CROWD_CURVE((m - openM) / 60) * CROWD_PEAK * ratio) });
+  }
+  return { open, isToday, actual, n: waits.length, level: est != null ? lvOf(est) : null, est, ratio, future, at: fresh ? L.at : null };
+}
+function crowdHTML() {
+  const c = crowdNow();
+  const peak = c.future.length ? Math.max(...c.future.map(f => f.avg)) : null;
+  const lv = c.level || (peak != null ? lvOf(peak) : null);
+  const segs = [1, 2, 3, 4, 5].map(i => `<i class="${lv && i <= lv ? 'on l' + lv : ''}"></i>`).join('');
+  const label = !lv ? '営業時間外' : `${c.level ? '' : 'ピーク '}${lv}/5 ${CROWD_LV[lv - 1][1]}`;
+  const basis = c.actual != null ? `実際の待ち平均 ${Math.round(c.actual)}分（運営中${c.n}件）で補正`
+    : c.open ? '実データなし・時間帯の傾向だけの推定' : 'クリスマス週は年間最混雑期。開園直後と夕方以降が比較的ねらい目';
+  const fut = c.future.length ? `<div class="cbars" aria-label="時間帯別の混雑予想">${c.future.map(f => `<span title="${f.hour}時 平均待ち予想${f.avg}分"><b class="l${lvOf(f.avg)}" style="height:${Math.min(100, 20 + f.avg)}%"></b><small>${f.hour}</small></span>`).join('')}</div>` : '';
+  return `<div class="crowd"><div class="crow"><span class="clab">混雑<em>予想</em></span><span class="gauge" role="img" aria-label="混雑 ${esc(label)}">${segs}</span><b class="cval">${esc(label)}</b></div>
+    ${fut}<div class="src">${esc(basis)}。公式の値ではありません</div></div>`;
+}
 /* ---------- views ---------- */
 function heroHTML() {
   const day = activeDay(), park = parkById(day.park);
@@ -139,7 +179,7 @@ function heroHTML() {
     <div class="park-ja">${esc(park.nameJa)}</div>
     <div class="hero-row">
       ${hoursChip}
-    </div>${src}
+    </div>${src}${crowdHTML()}
   </section>`;
 }
 

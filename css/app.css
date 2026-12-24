@@ -154,3 +154,19 @@ body.sun .wait.w-none{border:1px solid #000}
 .alert{border-color:var(--w-red);background:rgba(217,67,58,.15)}
 .dwx{display:block;margin-top:4px;font-weight:700;color:var(--paper)}
 body.sun .hr .pop{color:#0050b0} body.sun .rain.wet{background:#e3f0ff}
+
+/* crowd */
+.crowd{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(11,16,38,.55);border:1px solid rgba(245,241,232,.14)}
+.crow{display:flex;align-items:center;gap:12px}
+.clab{font-size:14px;font-weight:700;white-space:nowrap;flex:none}
+.clab em{font-style:normal;font-size:11px;margin-left:4px;padding:1px 6px;border-radius:6px;border:1px solid var(--gold);color:var(--gold)}
+.gauge{display:flex;gap:3px;flex:none}
+.gauge i{width:14px;height:18px;border-radius:4px;background:rgba(245,241,232,.12)}
+.gauge i.on.l1,.cbars b.l1{background:var(--w-green)} .gauge i.on.l2,.cbars b.l2{background:#9BC53D}
+.gauge i.on.l3,.cbars b.l3{background:var(--w-yellow)} .gauge i.on.l4,.cbars b.l4{background:var(--w-orange)} .gauge i.on.l5,.cbars b.l5{background:var(--w-red)}
+.cval{font-family:var(--head);font-size:16px;font-weight:600;margin-left:auto;white-space:nowrap}
+.cbars{display:flex;gap:4px;align-items:flex-end;height:64px;margin-top:10px}
+.cbars span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.cbars b{display:block;width:100%;border-radius:4px 4px 0 0;min-height:6px}
+.cbars small{font-size:11px;color:var(--muted);margin-top:2px}
+body.sun .crowd{background:#fff;border:2px solid #000} body.sun .gauge i{border:1px solid #000}
