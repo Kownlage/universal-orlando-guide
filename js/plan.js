@@ -2,7 +2,7 @@
 'use strict';
 const MEAL_MIN = 45, REST_MIN = 15, SHOW_EARLY = 15;
 function waitEstimator(park, day, openM, nowM, isToday) {
-  const map = liveById(park), L = Live.live[park], fresh = isToday && L && Date.now() - L.at < 20 * 60000;
+  const map = liveById(park), L = Live.live[park], fresh = isToday && nowM >= openM && nowM < closeM && L && Date.now() - L.at < 20 * 60000; // 開園中だけ実測値を使う（開園前は全てCLOSEDのため）
   const xp = (i, r) => prefs().express && i.express ? { w: Math.min(r.w, 15), est: true, xp: true } : r; // Express: 実待ちのデータが無いので15分を上限の仮定
   const curve = m => Math.max(.3, CROWD_CURVE((m - openM) / 60));
   return (i, t) => {
@@ -64,7 +64,7 @@ function buildPlan(fromNow) {
     let best = null;
     for (const i of App.attr || []) {
       if (i.park !== park || i.kind !== 'ride' || !i.lat || dn[i.id] || skip[i.id] || used.has(i.id) || i.p2p && used.has('p2p')) continue;
-      if (i.thrill > P.maxThrill || (f.cm && i.heightCm && i.heightCm > f.cm)) continue;
+      if (i.thrill > P.maxThrill || (i.p2p && !P.p2p) || (f.cm && i.heightCm && i.heightCm > f.cm)) continue;
       const w = walkMin(at, i), e = est(i, t + w); if (e.skip) continue;
       const dur = Math.ceil(i.dur || DEFAULT_DUR), end = t + w + e.w + dur;
       if (t + w + e.w > closeM || (end > limit && limit < closeM)) continue;
@@ -83,7 +83,7 @@ function buildPlan(fromNow) {
     used.add(best.i.id); if (best.i.p2p) used.add('p2p');
     t += best.w + best.e.w + best.dur; at = best.i;
   }
-  const plan = { date: day.date, park, at: Date.now(), from: isToday ? Math.max(openM, nowMin) : openM, openM, closeM, live: isToday && !!Live.live[park], items: items.map(x => ({ ...x, i: x.i && x.i.id, f: x.f && { en: x.f.en || x.f.name, ja: x.f.ja, lat: x.f.lat, lng: x.f.lng, mo: x.f.mobileOrder } })) };
+  const plan = { date: day.date, park, at: Date.now(), from: isToday ? Math.max(openM, nowMin) : openM, openM, closeM, live: isToday && nowMin >= openM && nowMin < closeM && !!Live.live[park], items: items.map(x => ({ ...x, i: x.i && x.i.id, f: x.f && { en: x.f.en || x.f.name, ja: x.f.ja, lat: x.f.lat, lng: x.f.lng, mo: x.f.mobileOrder } })) };
   const all = store.get('plans', {}); all[day.date] = plan; store.set('plans', all);
   return plan;
 }

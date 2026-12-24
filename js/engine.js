@@ -79,7 +79,7 @@ function nextMoves() {
         if (!lv || lv.status !== 'OPERATING') continue;
         wait = waitOf(lv);
       }
-      if (i.thrill > P.maxThrill) continue;
+      if (i.thrill > P.maxThrill || (i.p2p && !P.p2p)) continue; // ホグワーツ特急はパーク・トゥ・パーク券が必要
       const f = store.get('rideFilter', {}); if (f.cm && i.heightCm && i.heightCm > f.cm) continue;
       if (wait != null) {
         s -= W.perWaitMin * wait * (P.express && i.express ? .3 : 1);

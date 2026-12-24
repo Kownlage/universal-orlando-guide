@@ -15,6 +15,7 @@ function settingsHTML() {
     </div>
     <div class="card">
       ${tg('express', 'Universal Express あり', 'Express対象の乗り物の待ちを軽く見ます（実際の待ちは不明）')}
+      ${tg('p2p', 'パーク・トゥ・パーク券あり', 'ONでホグワーツ特急（2パーク間の列車）も提案・計画に入れる')}
       ${tg('early', '早期入園（Early Park Admission）あり', '対象ホテル宿泊者のみ。ONで早期入園の時刻から提案・計画')}
     </div>
     <div class="card">

@@ -540,28 +540,40 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 
 function tickClock() { $('#clock').textContent = nowParts().time; }
 
-async function boot() {
+async function loadData(name) { // ネット(4秒) → SWキャッシュ → 端末保存のコピー の順。圏外・弱い電波でも開けるように
+  const url = 'data/' + name + '.json';
   try {
-    const res = await fetch('data/seed.json', { cache: 'no-cache' });
-    App.seed = await res.json();
-    App.attr = (await (await fetch('data/attractions.json', { cache: 'no-cache' })).json()).items;
-    App.fac = (await (await fetch('data/facilities.json', { cache: 'no-cache' })).json()).items;
-    App.dining = (await (await fetch('data/dining.json', { cache: 'no-cache' })).json()).items;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+    const r = await fetch(url, { cache: 'no-cache', signal: c.signal }); clearTimeout(t);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(); try { localStorage.setItem('uog:data:' + name, JSON.stringify(j)); } catch (e) { /* 容量不足は無視 */ }
+    return j;
   } catch (e) {
-    $('#view').innerHTML = '<div class="sec"><div class="card">データを読み込めませんでした。通信のある所で一度開いてください。</div></div>';
+    try { if (window.caches) { const hit = await caches.match(url, { ignoreSearch: true }); if (hit) return await hit.json(); } } catch (e2) { /* 次へ */ }
+    const saved = localStorage.getItem('uog:data:' + name);
+    if (saved) return JSON.parse(saved);
+    throw e;
+  }
+}
+async function boot() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  tickClock(); setInterval(tickClock, 15000);
+  try {
+    const [seed, attr, fac, din] = await Promise.all(['seed', 'attractions', 'facilities', 'dining'].map(loadData));
+    App.seed = seed; App.attr = attr.items; App.fac = fac.items; App.dining = din.items;
+  } catch (e) {
+    $('#view').innerHTML = '<div class="sec"><div class="card">データを読み込めませんでした。通信のある所で一度開いてください。<br><button class="btn gold" onclick="location.reload()">もう一度</button></div></div>';
     return;
   }
   const s = store.get('settings', {});
   if (s.sun) document.body.classList.add('sun');
   if (s.fs) document.body.classList.add('fs-' + s.fs);
   applyTheme();
-  tickClock(); setInterval(tickClock, 15000);
   window.addEventListener('hashchange', render);
   render();
   setTimeout(checkFences, 1500);
   refreshLive();
   setInterval(() => { if (!document.hidden) refreshLive(); }, 60 * 1000); // 5分経過したものだけ再取得
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot();
