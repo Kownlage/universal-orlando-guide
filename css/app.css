@@ -299,3 +299,14 @@ body.sun .tl>div{background:#fff;border:2px solid #000}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
 .sw:checked{background:var(--gold)}.sw:checked::after{transform:translateX(22px)}
 body.sun .set-row select{background:#fff;color:#000;border:2px solid #000}
+/* sun mode: 屋外の直射日光向けの追加調整（390px確認で発見） */
+body.sun .top,body.sun .tabs{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.sun .fchip,body.sun .chip{border:2px solid #000;color:#000}
+body.sun .fchip[aria-pressed="true"]{background:#000;color:#fff;border-color:#000}
+body.sun .dots i{background:#fff;border:1.5px solid #000}body.sun .dots i.on{background:#000}
+body.sun .wait.w-none{background:#eee;color:#000;border:2px solid #000}
+body.sun #map{background:#e8e6df}
+body.sun .tabs a{color:#000}body.sun .tabs a[aria-current="page"]{background:#000;color:#fff}
+body.sun .src,body.sun .small,body.sun .muted{color:#222}
+body.sun input[type=number]{background:#fff;color:#000;border:2px solid #000}
+body.sun #map.leaflet-container,body.sun .leaflet-container{background:#e8e6df!important}

@@ -1,5 +1,5 @@
 /* Service Worker: 静的ファイルは事前キャッシュ、データはネット優先→キャッシュ、地図タイル・フォントはキャッシュ優先 */
-const VERSION = 'v17';
+const VERSION = 'v18';
 const STATIC = 'uog-static-' + VERSION, RUNTIME = 'uog-runtime';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'data/seed.json', 'data/attractions.json', 'data/facilities.json', 'data/dining.json', 'manifest.webmanifest',
   'js/map.js', 'js/engine.js', 'js/plan.js', 'js/settings.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
