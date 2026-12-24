@@ -1,5 +1,5 @@
 /* Service Worker: 静的ファイルは事前キャッシュ、データはネット優先→キャッシュ、地図タイル・フォントはキャッシュ優先 */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const STATIC = 'uog-static-' + VERSION, RUNTIME = 'uog-runtime';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'data/seed.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];

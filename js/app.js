@@ -118,7 +118,7 @@ const Live = {
 };
 async function refreshLive(force) {
   const park = activeDay().park;
-  await Promise.all([Live.loadSchedule(park, force), Live.loadLive(park, force)]);
+  await Promise.all([Live.loadSchedule(park, force), Live.loadLive(park, force), Wx.load(park, force)]);
   if (App.route === 'home' || App.route === 'rides') render(true);
 }
 
@@ -142,6 +142,103 @@ function heroHTML() {
     </div>${src}
   </section>`;
 }
+
+/* ---------- weather: Open-Meteo (+ NWS alerts) ---------- */
+const WX_MS = 30 * 60 * 1000;
+const WMO = c => c === 0 ? ['快晴', 'sun'] : c === 1 ? ['晴れ', 'sun'] : c === 2 ? ['晴れ時々曇り', 'partly'] : c === 3 ? ['曇り', 'cloud']
+  : c === 45 || c === 48 ? ['霧', 'fog'] : c >= 51 && c <= 57 ? ['霧雨', 'rain'] : c === 61 || c === 80 ? ['小雨', 'rain'] : c === 63 || c === 81 ? ['雨', 'rain']
+  : c === 65 || c === 82 || c === 66 || c === 67 ? ['強い雨', 'rain'] : c >= 71 && c <= 77 ? ['雪', 'cloud'] : c >= 95 ? ['雷雨', 'storm'] : ['不明', 'cloud'];
+const cToF = c => Math.round(c * 9 / 5 + 32);
+const tC = c => c == null ? '—' : `${Math.round(c)}°`;
+const Wx = {
+  data: store.get('wx', {}), alerts: store.get('wxAlerts', {}), err: null,
+  async load(park, force) {
+    const cur = this.data[park];
+    if (!force && cur && Date.now() - cur.at < WX_MS) return;
+    const c = parkById(park).center;
+    const q = `latitude=${c.lat}&longitude=${c.lng}&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m`
+      + `&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,weather_code`
+      + `&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_min,precipitation_probability_max,weather_code,sunset`
+      + `&timezone=America%2FNew_York&start_date=2026-12-23&end_date=2026-12-27`;
+    try {
+      const d = await getJSON('https://api.open-meteo.com/v1/forecast?' + q);
+      this.data[park] = { at: Date.now(), d }; store.set('wx', this.data); this.err = null;
+    } catch (e) { this.err = String(e.message || e); }
+    try {
+      const a = await getJSON(`https://api.weather.gov/alerts/active?point=${c.lat.toFixed(3)},${c.lng.toFixed(3)}`);
+      this.alerts = { at: Date.now(), list: (a.features || []).map(f => ({ event: f.properties.event, headline: f.properties.headline, ends: f.properties.ends || f.properties.expires, severity: f.properties.severity })) };
+      store.set('wxAlerts', this.alerts);
+    } catch (e) { /* 警報は任意。取れなければ表示しない */ }
+  },
+  hours(park, date) { // その日の時間別
+    const w = this.data[park]; if (!w) return [];
+    const h = w.d.hourly;
+    return h.time.map((t, i) => ({ t, hour: +t.slice(11, 13), temp: h.temperature_2m[i], feel: h.apparent_temperature[i], pop: h.precipitation_probability[i], mm: h.precipitation[i], wind: h.wind_speed_10m[i], code: h.weather_code[i] }))
+      .filter(x => x.t.startsWith(date));
+  },
+  daily(park, date) {
+    const w = this.data[park]; if (!w) return null;
+    const d = w.d.daily, i = d.time.indexOf(date); if (i < 0) return null;
+    return { max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], feelMin: d.apparent_temperature_min[i], pop: d.precipitation_probability_max[i], code: d.weather_code[i], sunset: d.sunset[i] };
+  }
+};
+const isWet = h => h.pop >= 50 || h.mm >= 0.3;
+function rainWindows(hrs, fromHour) { // 雨の時間帯（連続する雨の時間をまとめる）
+  const list = hrs.filter(h => h.hour >= fromHour);
+  if (!list.length) return null;
+  const wins = []; let cur = null;
+  for (const h of list) {
+    if (isWet(h)) { if (!cur) { cur = { start: h.hour, end: h.hour, max: h.pop }; wins.push(cur); } else { cur.end = h.hour; cur.max = Math.max(cur.max, h.pop); } }
+    else cur = null;
+  }
+  for (let i = wins.length - 1; i > 0; i--) if (wins[i].start - wins[i - 1].end <= 2) { // 1時間だけの晴れ間はつなげる
+    wins[i - 1].end = wins[i].end; wins[i - 1].max = Math.max(wins[i - 1].max, wins[i].max); wins.splice(i, 1);
+  }
+  return { wins, nowWet: isWet(list[0]), max: Math.max(...list.map(h => h.pop)) };
+}
+function clothingAdvice(hrs, openH, closeH) {
+  const park = hrs.filter(h => h.hour >= openH && h.hour <= closeH); if (!park.length) return [];
+  const fMin = Math.min(...park.map(h => h.feel)), fMax = Math.max(...park.map(h => h.feel));
+  const pop = Math.max(...park.map(h => h.pop)), wind = Math.max(...park.map(h => h.wind));
+  const coldest = park.find(h => h.feel === fMin), warmest = park.find(h => h.feel === fMax);
+  const out = [];
+  const base = fMin < 5 ? 'ダウン・手袋・ニット帽・カイロ。真冬の装備で' : fMin < 10 ? '厚手のコート＋重ね着。首元を温める（マフラー）' : fMin < 15 ? 'フリースや薄手ダウン＋長袖' : fMin < 20 ? '長袖＋軽い上着' : fMin < 25 ? '長袖か半袖＋薄い羽織' : '半袖でOK。帽子・日焼け止め・水分';
+  out.push(['服装', `${base}（いちばん寒いのは ${coldest.hour}時ごろ 体感${tC(fMin)}C）`]);
+  if (fMax - fMin >= 8) out.push(['寒暖差', `体感 ${warmest.hour}時 ${tC(fMax)}C → ${coldest.hour}時 ${tC(fMin)}C。脱ぎ着しやすい重ね着に。脱いだ上着を入れるバッグも`]);
+  if (pop >= 50) out.push(['雨', 'ポンチョ（傘より両手が空く）・防水の靴か替えの靴下・スマホの防水ケース']);
+  else if (pop >= 30) out.push(['雨', '念のため折りたたみのポンチョ']);
+  if (wind >= 25) out.push(['風', `最大風速 ${Math.round(wind)}km/h。風を通さない上着を`]);
+  if (fMin < 12) out.push(['水濡れ', '寒い日なので、水に濡れるアトラクションは避けるか、乗るならポンチョ必須']);
+  return out;
+}
+function weatherHTML() {
+  const day = activeDay(), park = day.park, w = Wx.data[park];
+  if (!w) return `<section class="sec"><h2>天気</h2><div class="card warn-card">天気を取得できていません${Wx.err ? `（${esc(Wx.err)}）` : ''}。通信のある所で開くと自動で取得します。</div></section>`;
+  const today = nowParts(), isToday = today.date === day.date, nowH = isToday ? +today.time.slice(0, 2) : 8;
+  const hrs = Wx.hours(park, day.date), dl = Wx.daily(park, day.date);
+  const real = Live.hours(park, day.date), seed = day.hoursSeed || {};
+  const openH = +((real && real.open) || seed.open || '09:00').slice(0, 2), closeH = +((real && real.close) || seed.close || '21:00').slice(0, 2);
+  const c = w.d.current, [cLabel, cIcon] = WMO(isToday ? c.weather_code : dl ? dl.code : 3);
+  const head = isToday
+    ? `<div class="wx-now"><svg class="wx-ico"><use href="#w-${cIcon}"/></svg><div><div class="wx-temp">${tC(c.temperature_2m)}<small>C</small> <span class="f">${cToF(c.temperature_2m)}°F</span></div><div class="small">${esc(cLabel)} ・ 体感 <b>${tC(c.apparent_temperature)}C</b>（${cToF(c.apparent_temperature)}°F）・ 風 ${Math.round(c.wind_speed_10m)}km/h</div></div></div>`
+    : !dl ? "<div class=\"small\">この日の予報はまだありません</div>" : `<div class="wx-now"><svg class="wx-ico"><use href="#w-${cIcon}"/></svg><div><div class="wx-temp">${tC(dl.max)}<small>C</small> <span class="f">/ ${tC(dl && dl.min)}C</span></div><div class="small">${esc(cLabel)} ・ 最高${cToF(dl.max)}°F 最低${cToF(dl.min)}°F ・ 体感最低 <b>${tC(dl.feelMin)}C</b> ・ 降水 ${dl.pop}%</div></div></div>`;
+  const rw = rainWindows(hrs, Math.max(nowH, isToday ? nowH : openH));
+  const fmtWin = w => w.start === w.end ? `<b>${w.start}時ごろ</b>（${w.max}%）` : `<b>${w.start}時〜${w.end + 1}時</b>（最大${w.max}%）`;
+  const rainLine = !rw ? '' : !rw.wins.length ? `<div class="rain ok">この先、雨の心配は小さい（最大 ${rw.max}%）</div>`
+    : `<div class="rain wet">${rw.nowWet ? `いま雨の時間帯。${rw.wins[0].end + 1 <= 23 ? `<b>${rw.wins[0].end + 1}時ごろ</b>に止む見込み` : '夜まで続く見込み'}${rw.wins.length > 1 ? '<br>このあとも: ' + rw.wins.slice(1, 3).map(fmtWin).join('、') : ''}`
+      : `雨の降り始め ${fmtWin(rw.wins[0])}${rw.wins.length > 1 ? '<br>そのあと: ' + rw.wins.slice(1, 3).map(fmtWin).join('、') : ''}`}</div>`;
+  const strip = hrs.filter(h => h.hour >= Math.min(nowH, openH) && h.hour <= Math.max(closeH, 22)).filter(h => !isToday || h.hour >= nowH).map(h => {
+    const [lab, ico] = WMO(h.code);
+    return `<div class="hr ${isWet(h) ? 'wet' : ''}"><span class="h">${h.hour}時</span><svg><use href="#w-${ico}"/></svg><b>${tC(h.temp)}</b><span class="fl">体感${tC(h.feel)}</span><span class="pop">${h.pop}%</span></div>`;
+  }).join('');
+  const adv = clothingAdvice(hrs, openH, closeH).map(([k, v]) => `<li><b>${esc(k)}</b>${esc(v)}</li>`).join('');
+  const al = (Wx.alerts.list || []);
+  const alerts = al.length ? `<div class="card alert"><b>気象警報・注意報（米国気象局）</b>${al.map(a => `<div class="small">${esc(a.event)} — ${esc(a.headline || '')}</div>`).join('')}</div>` : '';
+  return `<section class="sec"><h2>天気 <small>${esc(day.date.slice(5).replace('-', '/'))}</small></h2>${alerts}
+    <div class="card">${head}${rainLine}<div class="hours" role="list">${strip}</div>
+    ${adv ? `<ul class="advice">${adv}</ul>` : ''}
+    <div class="src">天気: Open-Meteo 取得 ${esc(fmtTime(new Date(w.at).toISOString()))}（${esc(ago(w.at))}）・30分ごとに更新・パーク付近の予報${Wx.err ? ' ・最新の取得に失敗' : ''}</div></div></section>`;
+}
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 function daysHTML() {
   const cur = activeDay(), today = nowParts().date, auto = !store.get('dayOverride', null);
@@ -152,7 +249,7 @@ function daysHTML() {
       return `<button class="day" data-date="${d.date}" aria-current="${d.date === cur.date}">
         <span class="swatch" style="background:linear-gradient(${p.accent.primary},${p.accent.secondary})"></span>
         <span class="d">${+d.date.slice(8)}<small>12月・${wd}</small></span>
-        <span class="n"><b>DAY ${i + 1} · ${esc(p.nameEn.replace(/^Universal /, ''))}</b><span class="small muted">${esc(p.nameJa)}${tag}<br>${esc(d.reason || '')}</span></span>
+        <span class="n"><b>DAY ${i + 1} · ${esc(p.nameEn.replace(/^Universal /, ''))}</b><span class="small muted">${esc(p.nameJa)}${tag}<br>${esc(d.reason || '')}${(() => { const w = Wx.daily(d.park, d.date); if (!w) return ''; const [lab] = WMO(w.code); return `<span class="dwx">${esc(lab)} ${tC(w.max)}/${tC(w.min)}C 体感最低${tC(w.feelMin)}C 雨${w.pop}%</span>`; })()}</span></span>
       </button>`;
     }).join('') + `</div>${auto ? '' : '<p class="small"><button class="btn" data-day-auto>日付どおりに戻す</button></p>'}
     <p class="small muted">1日1パーク（パーク間移動なし）。順番は設定で入れ替えできます。</p></section>`;
@@ -197,7 +294,7 @@ const Views = {
   home() {
     return heroHTML()
       + soon('次の一手', '現在地・時刻・待ち時間・天気から、次に行くべき場所を3件、理由付きで出します。')
-      + soon('天気', 'Open-Meteoの時間別予報（気温・体感・雨の降り始め）と服装提案。')
+      + weatherHTML()
       + daysHTML();
   },
   map() { return soon('マップ', '現在地と、アトラクション・トイレ・食事・休憩のピン。GPSが使えない時は地図タップで現在地を置けます。'); },
