@@ -425,6 +425,20 @@ function itemSheetHTML(id) {
     ${i.kind === 'ride' || i.kind === 'play' ? `<button class="btn ${d[i.id] ? '' : 'primary'} wide" data-done="${i.id}">${d[i.id] ? '体験済みを取り消す' : '体験済みにする'}</button>` : ''}
     <div class="src">出典: ${(i.src || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\/(en\.)?/, '').slice(0, 48))}</a>`).join(' ／ ') || 'なし'}・位置: ThemeParks.wiki。絶叫度・濡れ・屋内外はガイド作成者の目安です。</div>`;
 }
+function xmasHTML() {
+  const day = activeDay(), park = day.park, map = liveById(park), isToday = nowParts().date === day.date;
+  const items = (App.attr || []).filter(i => i.park === park && i.holiday);
+  if (!items.length) return '';
+  const rows = items.map(i => {
+    const lv = liveFor(i, map);
+    const t = isToday ? ((lv && lv.showtimes) || []).filter(x => x.startTime).map(x => ({ t: fmtTime(x.startTime), past: new Date(x.startTime) < new Date() })) : [];
+    const timeHTML = t.length ? t.map(x => `<span class="${x.past ? 'past' : ''}">${esc(x.t)}</span>`).join('')
+      : `<span class="small muted">${isToday && lv && lv.status === 'OPERATING' ? '開催中（時刻の発表なし）' : isToday ? '時刻は発表され次第ここに表示／要公式アプリ確認' : '当日にここへ時刻を表示（要公式アプリ確認）'}</span>`;
+    return `<li><button class="show" data-item="${i.id}"><b>${esc(i.en)}</b><span class="ja">${esc(i.ja)}</span><span class="times">${timeHTML}</span></button></li>`;
+  }).join('');
+  return `<section class="sec"><h2>クリスマス限定 <small>${esc(parkById(park).nameEn.replace(/^Universal /, ''))}</small></h2><ul class="shows xmas-list">${rows}</ul>
+    <div class="src">開催期間: 11月〜1月上旬（<a href="https://en.wikipedia.org/wiki/Universal_Orlando" target="_blank" rel="noopener">Wikipedia</a>）。時刻: ThemeParks.wiki のライブ情報。</div></section>`;
+}
 const soon = (title, what) => `<section class="sec"><h2>${title}</h2><div class="card placeholder">${what}<br><span class="small">準備中（順次追加）</span></div></section>`;
 
 const Views = {
@@ -432,6 +446,7 @@ const Views = {
     return heroHTML()
       + soon('次の一手', '現在地・時刻・待ち時間・天気から、次に行くべき場所を3件、理由付きで出します。')
       + weatherHTML()
+      + xmasHTML()
       + daysHTML();
   },
   map() { return soon('マップ', '現在地と、アトラクション・トイレ・食事・休憩のピン。GPSが使えない時は地図タップで現在地を置けます。'); },
