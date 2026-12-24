@@ -192,21 +192,26 @@ function posLabel() {
 }
 
 /* ---------- 施設（トイレ等） ---------- */
-const FAC_CAT = [['toilet', 'トイレ'], ['water', '給水'], ['rest', '休憩（ベンチ・屋根）'], ['firstaid', '救護'], ['info', '案内・ゲストサービス'], ['locker', 'ロッカー'], ['atm', 'ATM']];
+const FAC_CAT = [['toilet', 'トイレ'], ['food', '食事'], ['snack', '軽食・ドリンク'], ['water', '給水'], ['rest', '休憩（ベンチ・屋根）'], ['firstaid', '救護'], ['info', '案内・ゲストサービス'], ['locker', 'ロッカー'], ['atm', 'ATM']];
+const DIN_KIND = { table: 'テーブルサービス', meal: 'クイックサービス', snack: '軽食', bar: 'バー・ドリンク', holiday: 'クリスマス限定の屋台' };
+function allPlaces() {
+  return (App.fac || []).concat((App.dining || []).map(d => ({ ...d, cat: d.kind === 'table' || d.kind === 'meal' ? 'food' : 'snack', name: d.en, dining: true })));
+}
 function facilitiesHTML() {
   const park = activeDay().park, cat = store.get('facCat', 'toilet'), p = Pos.fresh();
-  let list = (App.fac || []).filter(f => f.park === park && f.cat === cat);
+  let list = allPlaces().filter(f => f.park === park && f.cat === cat);
   if (p) list = list.map(f => ({ ...f, m: walkMin(p, f), d: distM(p, f) })).sort((a, b) => a.d - b.d);
-  const tabs = FAC_CAT.map(([k, l]) => { const n = (App.fac || []).filter(f => f.park === park && f.cat === k).length; return `<button class="fchip" data-fac="${k}" aria-pressed="${k === cat}">${l} ${n}</button>`; }).join('');
+  const tabs = FAC_CAT.map(([k, l]) => { const n = allPlaces().filter(f => f.park === park && f.cat === k).length; return `<button class="fchip" data-fac="${k}" aria-pressed="${k === cat}">${l} ${n}</button>`; }).join('');
   const label = FAC_CAT.find(c => c[0] === cat)[1];
   const near = f => { let best = null, bd = 1e9; for (const a of App.attr || []) if (a.park === park && a.lat && !a.p2p) { const d = distM(f, a); if (d < bd) { bd = d; best = a; } } return best ? `${best.en} の近く（${Math.round(bd)}m）` : ''; };
-  const rows = list.map((f, i) => `<li class="fac"><span class="fac-n">${i + 1}</span><span class="fac-b"><b>${esc(f.name || label)}</b><span class="small">${esc(near(f))}</span>${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}${f.changing === 'yes' ? '<span class="small">おむつ替え台あり</span>' : ''}${f.wheelchair === 'yes' ? '<span class="small">車いす可</span>' : ''}</span>${p ? `<span class="fac-d"><b>${f.m}</b>分<small>${Math.round(f.d)}m</small></span>` : ''}</li>`).join('');
+  const rows = list.map((f, i) => `<li class="fac"><span class="fac-n">${i + 1}</span><span class="fac-b"><b>${esc(f.name || label)}</b><span class="small">${esc(near(f))}</span>${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ''}${f.dining ? `<span class="small">${esc(f.ja)} ・ ${esc(DIN_KIND[f.kind] || '')}${f.mobileOrder ? ' ・ <b class="mo">モバイルオーダー可</b>' : ''}</span>` : ''}${f.changing === 'yes' ? '<span class="small">おむつ替え台あり</span>' : ''}${f.wheelchair === 'yes' ? '<span class="small">車いす可</span>' : ''}</span>${p ? `<span class="fac-d"><b>${f.m}</b>分<small>${Math.round(f.d)}m</small></span>` : ''}</li>`).join('');
   const none = cat === 'firstaid' && !list.length ? '救護室の位置データがありません。スタッフ（チームメンバー）かゲストサービスに聞いてください。' : '地図データ（OpenStreetMap）に登録がありません。';
   return `<section class="sec"><h2>近くの施設 <small>${esc(parkById(park).nameEn.replace(/^Universal /, ''))}</small></h2>
     <div class="posrow"><span class="small">${esc(posLabel())}</span><button class="btn" data-locate>現在地を取得</button></div>
     <div class="filters">${tabs}</div>
+    ${cat === 'food' || cat === 'snack' ? `<div class="card small">混みやすい時間: <b>11:30〜13:30</b>・<b>17:30〜19:00</b>（一般的な傾向）。11時前か14時以降が狙い目。モバイルオーダーは公式アプリで注文→受け取り口へ。「可」表示はデータで受け取り口を確認できた店だけで、他の店も対応している場合があります。</div>` : ''}
     ${list.length ? `<ol class="facs">${rows}</ol>` : `<div class="card small">${none}</div>`}
-    <div class="src">${p ? '近い順。徒歩分数は直線距離×1.35÷分速70mの<b>推定</b>。' : '現在地を取得すると近い順に並びます。'} 施設データ: © OpenStreetMap contributors（実際の場所と違うことがあります）</div></section>`;
+    <div class="src">${p ? '近い順。徒歩分数は直線距離×1.35÷分速70mの<b>推定</b>。' : '現在地を取得すると近い順に並びます。'} ${cat === 'food' || cat === 'snack' ? 'お店: ThemeParks.wiki（料理の種類は目安。クリスマス限定の屋台の営業は公式アプリで確認）' : '施設データ: © OpenStreetMap contributors（実際の場所と違うことがあります）'}</div></section>`;
 }
 /* ---------- views ---------- */
 function heroHTML() {
@@ -485,6 +490,7 @@ async function boot() {
     App.seed = await res.json();
     App.attr = (await (await fetch('data/attractions.json', { cache: 'no-cache' })).json()).items;
     App.fac = (await (await fetch('data/facilities.json', { cache: 'no-cache' })).json()).items;
+    App.dining = (await (await fetch('data/dining.json', { cache: 'no-cache' })).json()).items;
   } catch (e) {
     $('#view').innerHTML = '<div class="sec"><div class="card">データを読み込めませんでした。通信のある所で一度開いてください。</div></div>';
     return;
