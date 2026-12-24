@@ -213,6 +213,43 @@ function facilitiesHTML() {
     ${list.length ? `<ol class="facs">${rows}</ol>` : `<div class="card small">${none}</div>`}
     <div class="src">${p ? '近い順。徒歩分数は直線距離×1.35÷分速70mの<b>推定</b>。' : '現在地を取得すると近い順に並びます。'} ${cat === 'food' || cat === 'snack' ? 'お店: ThemeParks.wiki（料理の種類は目安。クリスマス限定の屋台の営業は公式アプリで確認）' : '施設データ: © OpenStreetMap contributors（実際の場所と違うことがあります）'}</div></section>`;
 }
+
+/* ---------- ジオフェンス豆知識 ---------- */
+const FENCE_M = 60; // 名所の半径（m）
+function factsLog() { return store.get('factsLog', {}); } // { 'YYYY-MM-DD': { id: ts } }
+function checkFences() {
+  const p = Pos.fresh(); if (!p || !App.attr) return;
+  const today = nowParts().date, log = factsLog(), seenToday = log[today] || {};
+  const park = activeDay().park;
+  let best = null, bd = 1e9;
+  for (const i of App.attr) {
+    if (i.park !== park || !i.lat || !i.facts || !i.facts.length || seenToday[i.id]) continue;
+    const d = distM(p, i);
+    if (d <= FENCE_M + Math.min(40, (p.acc || 0) / 2) && d < bd) { bd = d; best = i; }
+  }
+  if (!best) return;
+  seenToday[best.id] = Date.now(); log[today] = seenToday; store.set('factsLog', log);
+  showFactCard(best);
+}
+function showFactCard(i) {
+  let el = $('#factcard');
+  if (!el) { el = document.createElement('div'); el.id = 'factcard'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const f = i.facts[0];
+  el.innerHTML = `<div class="fc-eye">豆知識を見つけた · ${esc(i.ja)}</div><b>${esc(i.en)}</b><p>${esc(f.t)}</p>
+    <div class="fc-btns"><button class="btn" data-item="${i.id}">詳しく</button><button class="btn" data-fc-close>閉じる</button></div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  if (navigator.vibrate) try { navigator.vibrate(20); } catch {}
+  clearTimeout(showFactCard.t); showFactCard.t = setTimeout(() => el.classList.remove('show'), 20000);
+}
+function collectedHTML() {
+  const log = factsLog(), days = Object.keys(log).sort().reverse();
+  const byId = Object.fromEntries((App.attr || []).map(i => [i.id, i]));
+  const total = days.reduce((n, d) => n + Object.keys(log[d]).length, 0);
+  const rows = days.map(d => `<h3 class="subh">${esc(d.slice(5).replace('-', '/'))}</h3><ul class="facts">${Object.entries(log[d]).sort((a, b) => a[1] - b[1]).map(([id]) => {
+    const i = byId[id]; if (!i) return ''; return `<li><button class="linkbtn" data-item="${id}">${esc(i.en)}</button> — ${esc(i.facts[0].t)}</li>`; }).join('')}</ul>`).join('');
+  return `<section class="sec"><h2>集めた豆知識 <small>${total}件</small></h2>
+    ${total ? rows : '<div class="card small">アトラクションの近く（約60m）を通ると豆知識カードが開き、ここに集まります。同じ場所は1日1回。GPSが使えない時はマップで現在地を置いても集まります。</div>'}</section>`;
+}
 /* ---------- views ---------- */
 function heroHTML() {
   const day = activeDay(), park = parkById(day.park);
@@ -453,7 +490,7 @@ const Views = {
   rides() { return `<section class="sec"><h2>アトラクション <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${ridesHTML()}</section>`; },
   plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
   guide() {
-    return facilitiesHTML() + soon('ガイド', '豆知識集・持ち物・困ったとき・設定。')
+    return facilitiesHTML() + collectedHTML() + soon('ガイド', '豆知識集・持ち物・困ったとき・設定。')
       + `<div class="foot">非公式のファン製ガイドです。Universal社とは関係ありません。公式アプリ・園内表示を優先してください。<br>地図 © OpenStreetMap contributors ／ 天気 Open-Meteo ／ 待ち時間 ThemeParks.wiki（予備: Powered by Queue-Times.com）（各画面に取得時刻を表示）</div>`;
   }
 };
@@ -469,7 +506,7 @@ function render(keepScroll) {
   document.body.classList.toggle('on-map', App.route === 'map');
   if (typeof MapView !== 'undefined') { if (App.route === 'map') { if (keepScroll && MapView.map) MapView.draw(); else MapView.show(); } else MapView.hide(); }
 }
-function onPositionChanged() { if (App.route === 'home' || App.route === 'guide') render(true); }
+function onPositionChanged() { checkFences(); if (App.route === 'home' || App.route === 'guide') render(true); }
 
 document.addEventListener('click', e => {
   const day = e.target.closest('.day[data-date]');
@@ -488,9 +525,10 @@ document.addEventListener('click', e => {
     store.set('rideFilter', f); render(true); return;
   }
   const fb = e.target.closest('[data-fac]'); if (fb) { store.set('facCat', fb.dataset.fac); render(true); return; }
-  if (e.target.closest('[data-locate]')) { e.target.closest('[data-locate]').textContent = '取得中…'; Pos.once().then(p => { if (!p) alert('現在地を取得できませんでした。位置情報の許可を確認するか、マップで場所を指定してください。'); render(true); }); return; }
-  const it = e.target.closest('[data-item]'); if (it) { openSheet(itemSheetHTML(it.dataset.item)); return; }
+  if (e.target.closest('[data-locate]')) { e.target.closest('[data-locate]').textContent = '取得中…'; Pos.once().then(p => { if (p) checkFences(); if (!p) alert('現在地を取得できませんでした。位置情報の許可を確認するか、マップで場所を指定してください。'); render(true); }); return; }
+  const it = e.target.closest('[data-item]'); if (it) { const fc = $('#factcard'); if (fc && fc.contains(it)) fc.classList.remove('show'); openSheet(itemSheetHTML(it.dataset.item)); return; }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
+  if (e.target.closest('[data-fc-close]')) { $('#factcard').classList.remove('show'); return; }
   const dn = e.target.closest('[data-done]');
   if (dn) { const d = done(); if (d[dn.dataset.done]) delete d[dn.dataset.done]; else d[dn.dataset.done] = Date.now(); store.set('done', d); openSheet(itemSheetHTML(dn.dataset.done)); render(true); }
 });
@@ -520,6 +558,7 @@ async function boot() {
   tickClock(); setInterval(tickClock, 15000);
   window.addEventListener('hashchange', render);
   render();
+  setTimeout(checkFences, 1500);
   refreshLive();
   setInterval(() => { if (!document.hidden) refreshLive(); }, 60 * 1000); // 5分経過したものだけ再取得
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshLive(); });

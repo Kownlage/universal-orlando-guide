@@ -247,3 +247,15 @@ body:not(.sun) #map .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brigh
 .walk{margin:10px 0;padding:8px 12px;border-radius:10px;background:rgba(59,140,255,.15);font-size:15px}.walk b{font-family:var(--head);font-size:20px}
 body.on-map #view{display:none}
 body.sun .mchip,body.sun .mbtn,body.sun .map-status{background:#fff;color:#000;border:2px solid #000}
+
+/* fact card */
+#factcard{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + var(--safe-b) + 12px);z-index:40;max-width:560px;margin:0 auto;
+  background:linear-gradient(180deg,#1b2550,#121A3A);border:2px solid var(--gold);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .35s,transform .35s}
+#factcard.show{opacity:1;transform:none;pointer-events:auto}
+#factcard .fc-eye{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:.05em}
+#factcard b{font-family:var(--head);font-size:19px}
+#factcard p{margin:4px 0 10px}
+.fc-btns{display:flex;gap:8px}.fc-btns .btn{flex:1}
+.linkbtn{all:unset;color:var(--gold);font-weight:700;cursor:pointer;text-decoration:underline}
+body.sun #factcard{background:#fff;border:3px solid #000}
