@@ -481,7 +481,7 @@ const soon = (title, what) => `<section class="sec"><h2>${title}</h2><div class=
 const Views = {
   home() {
     return heroHTML()
-      + soon('次の一手', '現在地・時刻・待ち時間・天気から、次に行くべき場所を3件、理由付きで出します。')
+      + nextHTML()
       + weatherHTML()
       + xmasHTML()
       + daysHTML();

@@ -31,7 +31,7 @@ button{font:inherit;color:inherit}
 /* view */
 #view{max-width:720px;margin:0 auto;padding:0 0 calc(var(--tabh) + var(--safe-b) + 24px);outline:none}
 .view-enter{animation:fade .22s ease-out}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:.65;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* hero */
 .hero{position:relative;overflow:hidden;padding:22px 18px 20px;
@@ -259,3 +259,18 @@ body.sun .mchip,body.sun .mbtn,body.sun .map-status{background:#fff;color:#000;b
 .fc-btns{display:flex;gap:8px}.fc-btns .btn{flex:1}
 .linkbtn{all:unset;color:var(--gold);font-weight:700;cursor:pointer;text-decoration:underline}
 body.sun #factcard{background:#fff;border:3px solid #000}
+
+/* next moves */
+.nexts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.nm{display:flex;gap:12px;background:var(--ink2);border:1px solid rgba(245,241,232,.14);border-left:4px solid var(--p1);border-radius:14px;padding:12px}
+.nm>div{flex:1;min-width:0;position:relative}
+.nn{font-family:var(--head);font-size:28px;color:var(--gold);line-height:1;min-width:20px}
+.nm b{font-family:var(--head);font-size:18px;display:block;padding-right:56px}
+.nm .ja{display:block;font-size:13px;color:var(--muted)}
+.nm p{margin:6px 0 8px;font-size:15px;line-height:1.5}
+.nm .minus{color:var(--w-orange);font-size:13px}
+.nm .wait{position:absolute;top:0;right:0}
+.nm-t{all:unset;cursor:pointer;display:block}
+.nb{display:flex;gap:8px}.nb .btn{flex:1;min-height:44px}
+.nm-rest{border-left-color:#3b8cff}.nm-meal{border-left-color:#E8832A}
+body.sun .nm{background:#fff;border:2px solid #000;border-left-width:6px}
