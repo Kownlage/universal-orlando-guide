@@ -1,1 +1,112 @@
-{"created":"2026-12-23","days":[{"date":"2026-12-24","hoursSeed":{"close":"21:00","earlyAdmission":null,"needsVerification":true,"open":"09:00"},"park":"universal-studios-florida","reason":"雨予報のため屋内中心のパークを雨の日に"},{"date":"2026-12-25","hoursSeed":{"close":"21:00","earlyAdmission":"08:00","needsVerification":true,"open":"09:00"},"park":"islands-of-adventure","reason":"寒い日。防寒必須"},{"date":"2026-12-26","hoursSeed":{"close":"22:00","earlyAdmission":"09:00","needsVerification":true,"open":"10:00"},"park":"epic-universe","reason":"晴れて最も暖かい日に屋外中心のパーク"}],"note":"初期値。開園時間と天気は実APIで上書きすること。Epic Universeの12/25・12/26開園時刻は情報源で食い違うため要確認。","parks":[{"accent":{"primary":"#0E7C7B","secondary":"#C0392B"},"center":{"lat":28.4743,"lng":-81.4678,"needsVerification":true},"id":"universal-studios-florida","nameEn":"Universal Studios Florida","nameJa":"ユニバーサル・スタジオ・フロリダ"},{"accent":{"primary":"#1E6B4F","secondary":"#E07B2A"},"center":{"lat":28.4717,"lng":-81.473,"needsVerification":true},"id":"islands-of-adventure","nameEn":"Universal Islands of Adventure","nameJa":"アイランズ・オブ・アドベンチャー"},{"accent":{"primary":"#5B3FA8","secondary":"#C9A227"},"center":{"lat":28.4429,"lng":-81.4543,"needsVerification":true},"id":"epic-universe","nameEn":"Universal Epic Universe","nameJa":"エピック・ユニバース"}],"party":{"earlyParkAdmission":false,"expressPass":false,"language":"ja","pace":"parents","parkToPark":false,"restIntervalMinutes":100,"size":4},"timezone":"America/New_York","version":1,"weatherSeed20261223Night":{"days":[{"condition":"rain","date":"2026-12-24","highF":80,"lowF":43,"rainChancePct":90},{"condition":"cloudy","date":"2026-12-25","feelsLikeF":38,"highF":50,"lowF":42,"rainChancePct":20},{"condition":"mostly-sunny","date":"2026-12-26","highF":69,"lowF":57,"rainChancePct":0}],"source":"weather.com Orlando 10-day forecast, checked 2026-12-23 night EST"}}
+{
+  "created": "2026-12-23",
+  "days": [
+    {
+      "date": "2026-12-24",
+      "hoursSeed": {
+        "close": "21:00",
+        "earlyAdmission": null,
+        "needsVerification": true,
+        "open": "09:00"
+      },
+      "park": "universal-studios-florida",
+      "reason": "雨予報のため屋内中心のパークを雨の日に"
+    },
+    {
+      "date": "2026-12-25",
+      "hoursSeed": {
+        "close": "21:00",
+        "earlyAdmission": "08:00",
+        "needsVerification": true,
+        "open": "09:00"
+      },
+      "park": "islands-of-adventure",
+      "reason": "寒い日。防寒必須"
+    },
+    {
+      "date": "2026-12-26",
+      "hoursSeed": {
+        "close": "22:00",
+        "earlyAdmission": "09:00",
+        "needsVerification": true,
+        "open": "10:00"
+      },
+      "park": "epic-universe",
+      "reason": "晴れて最も暖かい日に屋外中心のパーク"
+    }
+  ],
+  "note": "初期値。開園時間と天気は実APIで上書きすること。Epic Universeの12/25・12/26開園時刻は情報源で食い違うため要確認。",
+  "parks": [
+    {
+      "accent": {
+        "primary": "#0E7C7B",
+        "secondary": "#C0392B"
+      },
+      "center": {
+        "lat": 28.4743,
+        "lng": -81.4678,
+        "needsVerification": true
+      },
+      "id": "universal-studios-florida",
+      "nameEn": "Universal Studios Florida",
+      "nameJa": "ユニバーサル・スタジオ・フロリダ"
+    },
+    {
+      "accent": {
+        "primary": "#1E6B4F",
+        "secondary": "#E07B2A"
+      },
+      "center": {
+        "lat": 28.4717,
+        "lng": -81.473,
+        "needsVerification": true
+      },
+      "id": "islands-of-adventure",
+      "nameEn": "Universal Islands of Adventure",
+      "nameJa": "アイランズ・オブ・アドベンチャー"
+    },
+    {
+      "accent": {
+        "primary": "#5B3FA8",
+        "secondary": "#C9A227"
+      },
+      "center": {
+        "lat": 28.4429,
+        "lng": -81.4543,
+        "needsVerification": true
+      },
+      "id": "epic-universe",
+      "nameEn": "Universal Epic Universe",
+      "nameJa": "エピック・ユニバース"
+    }
+  ],
+  "timezone": "America/New_York",
+  "version": 1,
+  "weatherSeed20261223Night": {
+    "days": [
+      {
+        "condition": "rain",
+        "date": "2026-12-24",
+        "highF": 80,
+        "lowF": 43,
+        "rainChancePct": 90
+      },
+      {
+        "condition": "cloudy",
+        "date": "2026-12-25",
+        "feelsLikeF": 38,
+        "highF": 50,
+        "lowF": 42,
+        "rainChancePct": 20
+      },
+      {
+        "condition": "mostly-sunny",
+        "date": "2026-12-26",
+        "highF": 69,
+        "lowF": 57,
+        "rainChancePct": 0
+      }
+    ],
+    "source": "weather.com Orlando 10-day forecast, checked 2026-12-23 night EST"
+  }
+}
