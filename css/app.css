@@ -73,6 +73,7 @@ button{font:inherit;color:inherit}
 .day .d small{display:block;font-size:13px;letter-spacing:.1em;color:var(--muted)}
 .day .n{flex:1}
 .day .n b{display:block;font-family:var(--head);font-weight:600;letter-spacing:.04em;font-size:17px;text-transform:uppercase}
+.tag{display:inline-block;margin-left:8px;padding:0 8px;border-radius:6px;background:var(--gold);color:var(--ink);font-weight:700;font-size:12px}
 .swatch{width:10px;align-self:stretch;border-radius:6px}
 
 /* tabs */
