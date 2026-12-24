@@ -299,34 +299,80 @@ function daysHTML() {
 function waitClass(w) { return w == null ? 'w-none' : w <= 20 ? 'w-green' : w <= 45 ? 'w-yellow' : w <= 75 ? 'w-orange' : 'w-red'; }
 const STATUS_JA = { OPERATING: '運営中', DOWN: '一時休止', CLOSED: '休止中', REFURBISHMENT: '改修中' };
 function waitOf(x) { return x.queue && x.queue.STANDBY ? x.queue.STANDBY.waitTime : null; }
-function liveListHTML() {
-  const park = activeDay().park, L = Live.live[park];
+/* ---------- attractions: 静的データ＋ライブ ---------- */
+const liveById = park => { const L = Live.live[park]; const m = {}; if (L) for (const x of L.list) { m[x.id] = x; m['n:' + cleanName(x.name).toLowerCase()] = x; } return m; };
+function liveFor(item, map) { return map[item.id] || map['n:' + cleanName(item.en).toLowerCase()] || null; }
+const done = () => store.get('done', {});
+const THRILL_JA = ['なし', 'おだやか', 'ややスリル', 'スリルあり', 'かなり怖い', '絶叫'];
+const WET_JA = ['濡れない', '少し濡れる', 'ずぶ濡れ'];
+const IO_JA = { in: '屋内', out: '屋外', mix: '一部屋外' };
+function thrillDots(n) { return `<span class="dots" aria-label="絶叫度 ${n}/5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`; }
+function heightText(it) { return it.heightIn ? `${it.heightCm}cm（${it.heightIn}in）以上` : (it.kind === 'ride' ? '不明（公式アプリで確認）' : 'なし'); }
+function waitBadge(lv) {
+  if (!lv) return `<span class="wait w-none"><small>—</small></span>`;
+  const w = waitOf(lv);
+  return lv.status === 'OPERATING' && w != null ? `<span class="wait ${waitClass(w)}"><b>${w}</b><small>分</small></span>`
+    : `<span class="wait w-none"><small>${esc(STATUS_JA[lv.status] || lv.status || '—')}</small></span>`;
+}
+function ridesHTML() {
+  const park = activeDay().park, L = Live.live[park], map = liveById(park), d = done();
+  const f = store.get('rideFilter', {}), sort = store.get('rideSort', 'wait');
+  let items = (App.attr || []).filter(i => i.park === park && (i.kind === 'ride' || i.kind === 'play'));
+  const total = items.length;
+  if (f.indoor) items = items.filter(i => i.io === 'in');
+  if (f.dry) items = items.filter(i => !i.wet);
+  if (f.maxThrill) items = items.filter(i => i.thrill <= f.maxThrill);
+  if (f.cm) items = items.filter(i => !i.heightCm || i.heightCm <= f.cm);
+  if (f.hideDone) items = items.filter(i => !d[i.id]);
+  if (!f.play) items = items.filter(i => i.kind === 'ride');
+  const rows = items.map(i => ({ i, lv: liveFor(i, map) })).map(r => ({ ...r, w: r.lv && r.lv.status === 'OPERATING' ? waitOf(r.lv) : null }));
+  rows.sort(sort === 'name' ? (a, b) => a.i.en.localeCompare(b.i.en)
+    : sort === 'thrill' ? (a, b) => b.i.thrill - a.i.thrill || a.i.en.localeCompare(b.i.en)
+    : (a, b) => (a.w == null) - (b.w == null) || (a.w ?? 0) - (b.w ?? 0) || a.i.en.localeCompare(b.i.en));
   const err = Live.err['l' + park];
-  if (!L) return `<div class="card warn-card">待ち時間を取得できていません${err ? `（${esc(err)}）` : ''}。通信のある所で開くと自動で取得します。</div>`;
-  const stale = Date.now() - L.at > LIVE_MS * 2;
-  const sort = store.get('rideSort', 'wait');
-  const rides = L.list.filter(x => x.entityType === 'ATTRACTION').map(x => ({ ...x, n: cleanName(x.name), w: waitOf(x) }));
-  rides.sort(sort === 'name' ? (a, b) => a.n.localeCompare(b.n)
-    : (a, b) => (a.status === 'OPERATING' ? 0 : 1) - (b.status === 'OPERATING' ? 0 : 1) || (a.w ?? 999) - (b.w ?? 999) || a.n.localeCompare(b.n));
-  const open = rides.filter(r => r.status === 'OPERATING').length;
-  const head = `<div class="src ${stale ? 'stale' : ''}">待ち時間: ${esc(L.src)} 取得 ${esc(fmtTime(new Date(L.at).toISOString()))}（${esc(ago(L.at))}）${stale ? ' ・古い情報です' : ''}・5分ごとに自動更新${err ? ` ・最新の取得に失敗（${esc(err)}）` : ''}</div>
-    <div class="seg" role="group" aria-label="並び替え"><button data-sort="wait" aria-pressed="${sort === 'wait'}">待ち時間順</button><button data-sort="name" aria-pressed="${sort === 'name'}">名前順</button><button data-refresh>今すぐ更新</button></div>
-    ${open ? '' : '<div class="card small">いまは運営中のアトラクションがありません（閉園時間中など）。開園後に待ち時間が表示されます。</div>'}`;
-  const rows = rides.map(r => {
-    const q = r.queue || {}, sr = q.SINGLE_RIDER && q.SINGLE_RIDER.waitTime, ex = q.PAID_STANDBY && q.PAID_STANDBY.waitTime;
-    const badge = r.status === 'OPERATING' && r.w != null
-      ? `<span class="wait ${waitClass(r.w)}"><b>${r.w}</b><small>分</small></span>`
-      : `<span class="wait w-none"><small>${esc(STATUS_JA[r.status] || r.status || '不明')}</small></span>`;
-    const extra = [sr != null ? `シングルライダー ${sr}分` : '', ex != null ? `Express ${ex}分` : '', r.status === 'OPERATING' && r.w == null ? '待ち時間の発表なし' : ''].filter(Boolean).join(' ・ ');
-    return `<li class="ride">${badge}<span class="rn"><b>${esc(r.n)}</b>${extra ? `<span class="small muted">${esc(extra)}</span>` : ''}</span></li>`;
-  }).join('');
-  const shows = L.list.filter(x => x.entityType === 'SHOW').map(x => {
-    const times = (x.showtimes || []).filter(t => t.startTime).map(t => ({ t: fmtTime(t.startTime), past: new Date(t.startTime) < new Date() }));
-    return { n: cleanName(x.name), times, status: x.status };
-  }).sort((a, b) => (b.times.length ? 1 : 0) - (a.times.length ? 1 : 0) || a.n.localeCompare(b.n));
-  const showRows = shows.map(s => `<li class="show"><b>${esc(s.n)}</b><span class="times">${s.times.length ? s.times.map(t => `<span class="${t.past ? 'past' : ''}">${esc(t.t)}</span>`).join('') : `<span class="small muted">${s.status === 'OPERATING' ? '時刻の発表なし' : '本日の時刻 未発表/閉園中'}</span>`}</span></li>`).join('');
-  const credit = L.src.startsWith('queue-times') ? '<p class="small muted">Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a></p>' : '';
-  return head + credit + `<ul class="rides">${rows}</ul><h3 class="subh">ショー・グリーティング</h3><ul class="shows">${showRows}</ul>`;
+  const head = L ? `<div class="src ${Date.now() - L.at > LIVE_MS * 2 ? 'stale' : ''}">待ち時間: ${esc(L.src)} 取得 ${esc(fmtTime(new Date(L.at).toISOString()))}（${esc(ago(L.at))}）・5分ごとに自動更新${err ? ' ・最新の取得に失敗' : ''}</div>`
+    : `<div class="src stale">待ち時間を取得できていません${err ? `（${esc(err)}）` : ''}。下のリストは見られます。</div>`;
+  const credit = L && L.src.startsWith('queue-times') ? '<p class="small muted">Powered by <a href="https://queue-times.com/" target="_blank" rel="noopener">Queue-Times.com</a></p>' : '';
+  const chip = (k, label, on) => `<button class="fchip" data-filter="${k}" aria-pressed="${!!on}">${label}</button>`;
+  const filters = `<div class="filters">
+    ${chip('indoor', '屋内だけ', f.indoor)}${chip('dry', '濡れない', f.dry)}${chip('thrill3', '絶叫度3以下', f.maxThrill === 3)}${chip('hideDone', '体験済みを隠す', f.hideDone)}${chip('play', '遊び場も表示', f.play)}
+    <label class="fcm">身長 <input type="number" inputmode="numeric" min="80" max="200" step="1" placeholder="cm" value="${f.cm || ''}" data-cm> cm の子が乗れる</label></div>
+    <div class="seg" role="group" aria-label="並び替え"><button data-sort="wait" aria-pressed="${sort === 'wait'}">待ち時間順</button><button data-sort="name" aria-pressed="${sort === 'name'}">名前順</button><button data-sort="thrill" aria-pressed="${sort === 'thrill'}">絶叫順</button><button data-refresh>更新</button></div>`;
+  const list = rows.map(({ i, lv }) => `<li><button class="ride" data-item="${i.id}">${waitBadge(lv)}<span class="rn"><b>${esc(i.en)}</b><span class="ja">${esc(i.ja)}</span>
+      <span class="meta">${thrillDots(i.thrill)}<span>${esc(IO_JA[i.io] || '')}</span>${i.wet ? `<span class="wet">${esc(WET_JA[i.wet])}</span>` : ''}<span>${i.heightIn ? i.heightCm + 'cm〜' : ''}</span>${i.p2p ? '<span class="warn">2パーク券のみ</span>' : ''}${d[i.id] ? '<span class="donemark">体験済み</span>' : ''}</span></span></button></li>`).join('');
+  return head + credit + filters + `<p class="small muted">${rows.length} / ${total}件</p><ul class="rides">${list || '<li class="small muted">条件に合うものがありません</li>'}</ul>` + showsHTML(park, map);
+}
+function showsHTML(park, map) {
+  const items = (App.attr || []).filter(i => i.park === park && (i.kind === 'show' || i.kind === 'meet'));
+  const rows = items.map(i => { const lv = liveFor(i, map); const times = ((lv && lv.showtimes) || []).filter(t => t.startTime).map(t => ({ t: fmtTime(t.startTime), past: new Date(t.startTime) < new Date() })); return { i, lv, times }; })
+    .sort((a, b) => (b.times.length > 0) - (a.times.length > 0) || (b.i.holiday === true) - (a.i.holiday === true) || a.i.en.localeCompare(b.i.en));
+  return `<h3 class="subh">ショー・グリーティング</h3><ul class="shows">${rows.map(({ i, lv, times }) => `<li><button class="show" data-item="${i.id}"><b>${esc(i.en)}</b><span class="ja">${esc(i.ja)}${i.holiday ? '<span class="xmas">クリスマス限定</span>' : ''}</span>
+    <span class="times">${times.length ? times.map(t => `<span class="${t.past ? 'past' : ''}">${esc(t.t)}</span>`).join('') : `<span class="small muted">${lv && lv.status === 'OPERATING' ? '時刻の発表なし（常時）' : '本日の時刻は未発表／公式アプリで確認'}</span>`}</span></button></li>`).join('')}</ul>`;
+}
+/* bottom sheet */
+function openSheet(html) {
+  let sh = $('#sheet');
+  if (!sh) { sh = document.createElement('div'); sh.id = 'sheet'; sh.innerHTML = '<div class="sheet-bg" data-close></div><div class="sheet" role="dialog" aria-modal="true"><button class="sheet-x" data-close aria-label="閉じる">×</button><div class="sheet-body"></div></div>'; document.body.appendChild(sh); }
+  sh.querySelector('.sheet-body').innerHTML = html; sh.classList.add('open'); sh.querySelector('.sheet').scrollTop = 0;
+}
+function closeSheet() { const sh = $('#sheet'); if (sh) sh.classList.remove('open'); }
+function itemSheetHTML(id) {
+  const i = (App.attr || []).find(x => x.id === id); if (!i) return '';
+  const lv = liveFor(i, liveById(i.park)), d = done();
+  const rows = i.kind === 'ride' || i.kind === 'play' ? [
+    ['種類', i.type], ['絶叫度（目安）', `${thrillDots(i.thrill)} ${THRILL_JA[i.thrill]}`], ['身長制限', heightText(i)], ['水濡れ', WET_JA[i.wet || 0]], ['屋内/屋外', IO_JA[i.io] || '不明'],
+    ['乗っている時間', i.dur ? `約${i.dur}分` : '不明'], ['Express', i.express ? '使える' : '不明'], ['シングルライダー', i.single ? 'あり' : '不明']
+  ] : [['種類', i.type], ['屋内/屋外', IO_JA[i.io] || '不明']];
+  const times = ((lv && lv.showtimes) || []).filter(t => t.startTime).map(t => fmtTime(t.startTime));
+  return `<div class="eyebrow">${esc(parkById(i.park).nameEn)}${i.ip ? ' · ' + esc(i.ip) : ''}</div>
+    <h2 class="sheet-title">${esc(i.en)}</h2><div class="ja">${esc(i.ja)}</div>
+    ${i.kind === 'ride' || i.kind === 'play' ? `<div class="sheet-wait">${waitBadge(lv)}<span class="small muted">${lv ? '現在の状況（' + esc(ago(Live.live[i.park].at)) + '）' : 'ライブ情報なし'}</span></div>` : times.length ? `<div class="times">${times.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    ${i.p2p ? '<div class="card warn-card small">2パーク券（パーク・トゥ・パーク）専用。今回の1日1パーク券では乗れない前提です。</div>' : ''}
+    <p>${esc(i.desc)}</p>
+    <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === '絶叫度（目安）' ? v : esc(v)}</dd>`).join('')}</dl>
+    ${i.facts && i.facts.length ? `<h3 class="subh">豆知識</h3><ul class="facts">${i.facts.map(f => `<li>${esc(f.t)}${f.src ? ` <a href="${esc(f.src)}" target="_blank" rel="noopener">出典</a>` : ''}</li>`).join('')}</ul>` : ''}
+    ${i.kind === 'ride' || i.kind === 'play' ? `<button class="btn ${d[i.id] ? '' : 'primary'} wide" data-done="${i.id}">${d[i.id] ? '体験済みを取り消す' : '体験済みにする'}</button>` : ''}
+    <div class="src">出典: ${(i.src || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\/(en\.)?/, '').slice(0, 48))}</a>`).join(' ／ ') || 'なし'}・位置: ThemeParks.wiki。絶叫度・濡れ・屋内外はガイド作成者の目安です。</div>`;
 }
 const soon = (title, what) => `<section class="sec"><h2>${title}</h2><div class="card placeholder">${what}<br><span class="small">準備中（順次追加）</span></div></section>`;
 
@@ -338,7 +384,7 @@ const Views = {
       + daysHTML();
   },
   map() { return soon('マップ', '現在地と、アトラクション・トイレ・食事・休憩のピン。GPSが使えない時は地図タップで現在地を置けます。'); },
-  rides() { return `<section class="sec"><h2>待ち時間 <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${liveListHTML()}<p class="small muted">概要・絶叫度・身長制限・豆知識は準備中（順次追加）。</p></section>`; },
+  rides() { return `<section class="sec"><h2>アトラクション <small>${esc(parkById(activeDay().park).nameEn)}</small></h2>${ridesHTML()}</section>`; },
   plan() { return soon('今日の計画', '残り時間で回れる順路のタイムライン。体験済み・スキップ・再計画。'); },
   guide() {
     return soon('ガイド', '豆知識集・トイレ/水/休憩・持ち物・困ったとき・設定。')
@@ -365,8 +411,23 @@ document.addEventListener('click', e => {
   }
   if (e.target.closest('[data-day-auto]')) { store.set('dayOverride', null); applyTheme(); render(); refreshLive(); return; }
   const so = e.target.closest('[data-sort]'); if (so) { store.set('rideSort', so.dataset.sort); render(true); return; }
-  if (e.target.closest('[data-refresh]')) { refreshLive(true); }
+  if (e.target.closest('[data-refresh]')) { refreshLive(true); return; }
+  const fc = e.target.closest('[data-filter]');
+  if (fc) {
+    const f = store.get('rideFilter', {}), k = fc.dataset.filter;
+    if (k === 'thrill3') f.maxThrill = f.maxThrill === 3 ? null : 3; else f[k] = !f[k];
+    store.set('rideFilter', f); render(true); return;
+  }
+  const it = e.target.closest('[data-item]'); if (it) { openSheet(itemSheetHTML(it.dataset.item)); return; }
+  if (e.target.closest('[data-close]')) { closeSheet(); return; }
+  const dn = e.target.closest('[data-done]');
+  if (dn) { const d = done(); if (d[dn.dataset.done]) delete d[dn.dataset.done]; else d[dn.dataset.done] = Date.now(); store.set('done', d); openSheet(itemSheetHTML(dn.dataset.done)); render(true); }
 });
+
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-cm]')) { const f = store.get('rideFilter', {}); const v = parseInt(e.target.value, 10); f.cm = v >= 80 && v <= 200 ? v : null; store.set('rideFilter', f); render(true); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
 function tickClock() { $('#clock').textContent = nowParts().time; }
 
@@ -374,6 +435,7 @@ async function boot() {
   try {
     const res = await fetch('data/seed.json', { cache: 'no-cache' });
     App.seed = await res.json();
+    App.attr = (await (await fetch('data/attractions.json', { cache: 'no-cache' })).json()).items;
   } catch (e) {
     $('#view').innerHTML = '<div class="sec"><div class="card">データを読み込めませんでした。通信のある所で一度開いてください。</div></div>';
     return;
