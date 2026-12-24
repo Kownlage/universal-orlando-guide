@@ -101,3 +101,31 @@ body.sun{font-weight:600}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:720px){.park-name{font-size:42px}}
+
+/* live */
+.chip.dim{opacity:.7;font-size:13px}
+.src{font-size:12.5px;color:var(--muted);margin-top:10px}
+.src.stale{color:var(--w-orange);font-weight:700}
+.warn-card{border-color:var(--w-orange)}
+.seg{display:flex;gap:8px;margin:12px 0}
+.seg button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(245,241,232,.25);background:transparent;cursor:pointer;font-size:14px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
+.seg button[data-refresh]{margin-left:auto;border-color:var(--gold);color:var(--gold)}
+.rides,.shows{list-style:none;margin:0;padding:0}
+.ride{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(245,241,232,.08)}
+.rn{display:flex;flex-direction:column;flex:1;min-width:0}
+.rn b{font-family:var(--head);font-weight:600;font-size:18px;letter-spacing:.02em;line-height:1.2}
+.wait{flex:none;width:64px;height:56px;border-radius:12px;display:flex;align-items:baseline;justify-content:center;padding-top:8px;color:#0B1026;font-family:var(--head)}
+.wait b{font-size:28px;font-weight:700;line-height:1}
+.wait small{font-size:12px;font-weight:700;margin-left:2px;font-family:var(--body)}
+.wait.w-green{background:var(--w-green)}.wait.w-yellow{background:var(--w-yellow)}.wait.w-orange{background:var(--w-orange)}.wait.w-red{background:var(--w-red);color:#fff}
+.wait.w-none{background:rgba(245,241,232,.08);color:var(--muted);align-items:center;padding:0 4px;text-align:center;line-height:1.2}
+.wait.w-none small{font-size:11px;margin:0}
+.subh{font-family:var(--head);letter-spacing:.06em;font-size:17px;margin:22px 0 6px;color:var(--gold)}
+.show{padding:10px 0;border-bottom:1px solid rgba(245,241,232,.08)}
+.show b{display:block;font-size:16px}
+.times{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.times span{font-family:var(--head);font-size:17px;padding:2px 8px;border-radius:8px;background:rgba(201,162,39,.15)}
+.times span.past{opacity:.4;text-decoration:line-through}
+.times span.small{background:none;padding:0;font-family:var(--body);font-size:13px}
+body.sun .wait.w-none{border:1px solid #000}
